@@ -111,6 +111,14 @@ export default function AllActionsScreen() {
       color: "#2A9D8F",
       route: "/view-msp",
     },
+    {
+      id: 13,
+      title: t("Pest Scanner"),
+      description: t("Identify maize diseases"),
+      icon: "bug-check", // MaterialCommunityIcons
+      color: "#2E7D32", 
+      route: "/pest-detection", 
+    },
     // {
     //   id: 13,
     //   title: t("My Farm"),

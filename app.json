@@ -42,7 +42,8 @@
       "expo-localization",
       "@react-native-community/datetimepicker",
       "expo-web-browser",
-      "expo-font"
+      "expo-font",
+      "react-native-fast-tflite"
     ],
     "experiments": {
       "typedRoutes": true,
