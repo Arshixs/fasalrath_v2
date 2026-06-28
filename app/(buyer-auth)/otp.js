@@ -2,9 +2,9 @@
 
 import { FontAwesome } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Text, TouchableOpacity, View, TextInput, ScrollView, Platform } from "react-native";
 // import { API_BASE_URL } from "../../secret";
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 import { BUYER_COLOR } from "../../constants";
@@ -16,13 +16,42 @@ import { styles } from "../../src/styles/auth/OTPScreenStyles";
 
 export default function BuyerOTPScreen() {
   const router = useRouter();
-  const { mobileNumber, pendingProfile } = useLocalSearchParams();
+  const { mobileNumber, pendingProfile, triggerSend } = useLocalSearchParams();
   const { signInBuyer } = useAuth();
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const { t } = useTranslation();
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (triggerSend === "true") {
+      const sendOtpOnMount = async () => {
+        setLoading(true);
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/buyer/auth/send-otp`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone: mobileNumber }),
+          });
+
+          const data = await res.json();
+
+          if (!res.ok) {
+            throw new Error(data.message || t("Failed to send OTP"));
+          }
+          setCooldown(60);
+        } catch (err) {
+          Alert.alert(t("Error"), t(err.message) || t("Failed to send OTP"));
+          router.back();
+        } finally {
+          setLoading(false);
+        }
+      };
+      sendOtpOnMount();
+    }
+  }, [triggerSend, mobileNumber]);
 
   useEffect(() => {
     if (cooldown === 0) return;
@@ -61,7 +90,7 @@ export default function BuyerOTPScreen() {
       // Start cooldown
       setCooldown(60);
     } catch (err) {
-      alert(err.message || "Error resending OTP");
+      alert(t(err.message) || t("Error resending OTP"));
     } finally {
       setResending(false);
     }
@@ -130,14 +159,14 @@ export default function BuyerOTPScreen() {
       await signInBuyer(finalBuyerData);
     } catch (err) {
       console.error(err);
-      Alert.alert(t("Error"), err.message || t("Something went wrong"));
+      Alert.alert(t("Error"), t(err.message) || t("Something went wrong"));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={Platform.OS === "ios"}>
       <View style={styles.container}>
         <TouchableOpacity
           style={styles.backButton}
@@ -146,56 +175,91 @@ export default function BuyerOTPScreen() {
           <FontAwesome name="arrow-left" size={20} color="#264653" />
         </TouchableOpacity>
 
-        <Text style={styles.title}>{t("Verify OTP")}</Text>
-        <Text style={styles.subtitle}>
-          {t("Enter the 6-digit code sent to")}
-          {"\n"}
-          <Text style={styles.subtitleHighlight}>{mobileNumber}</Text>
-        </Text>
+        <ScrollView
+          contentContainerStyle={styles.scrollContainer}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={styles.title}>{t("Verify OTP")}</Text>
+          <Text style={styles.subtitle}>
+            {t("Enter the 6-digit code sent to")}
+            {"\n"}
+            <Text style={styles.subtitleHighlight}>{mobileNumber}</Text>
+          </Text>
 
-        <Input
-          label={t("OTP Code")}
-          value={otp}
-          onChangeText={setOtp}
-          placeholder="XXXXXX"
-          keyboardType="number-pad"
-          maxLength={6}
-          style={styles.otpInput}
-        />
+          <Text style={styles.inputLabel}>{t("OTP Code")}</Text>
+          <View style={styles.otpWrapper}>
+            <View style={styles.otpContainer} pointerEvents="none">
+              {Array.from({ length: 6 }).map((_, index) => {
+                const digit = otp[index] || "";
+                const isFocused = index === otp.length;
+                return (
+                  <View
+                    key={index}
+                    style={[
+                      styles.otpBox,
+                      isFocused && [styles.otpBoxFocused, { borderColor: BUYER_COLOR }],
+                      digit !== "" && [styles.otpBoxFilled, { borderColor: BUYER_COLOR, backgroundColor: BUYER_COLOR + "0A" }],
+                    ]}
+                  >
+                    <Text style={styles.otpBoxText}>{digit}</Text>
+                  </View>
+                );
+              })}
+            </View>
 
-        <Button
-          title={t("Verify & Proceed")}
-          onPress={handleVerifyOTP}
-          loading={loading}
-          style={{ marginTop: 20 }}
-          color={BUYER_COLOR}
-        />
-        <View style={styles.resendContainer}>
-          {cooldown > 0 ? (
-            <Text
-              style={[styles.resendText, { color: "#888", marginBottom: 16 }]}
-            >
-              {t("Resend OTP in")} {cooldown}s
-            </Text>
-          ) : (
-            <TouchableOpacity onPress={handleResendOtp} disabled={resending}>
+            <TextInput
+              ref={inputRef}
+              value={otp}
+              onChangeText={(text) => {
+                const clean = text.replace(/[^0-9]/g, "");
+                setOtp(clean.slice(0, 6));
+              }}
+              keyboardType="number-pad"
+              maxLength={6}
+              style={styles.hiddenInput}
+              autoFocus={true}
+              selectionColor="transparent"
+              autoCorrect={false}
+              spellCheck={false}
+            />
+          </View>
+
+          <Button
+            title={t("Verify & Proceed")}
+            onPress={handleVerifyOTP}
+            loading={loading}
+            style={{ marginTop: 20 }}
+            color={BUYER_COLOR}
+          />
+
+          <View style={styles.resendContainer}>
+            {cooldown > 0 ? (
               <Text
-                style={[
-                  styles.resendText,
-                  { color: BUYER_COLOR, marginBottom: 16 },
-                ]}
+                style={[styles.resendText, { color: "#888", marginBottom: 16 }]}
               >
-                {resending ? t("Sending...") : t("Didn't receive code? Resend")}
+                {t("Resend OTP in")} {cooldown}s
+              </Text>
+            ) : (
+              <TouchableOpacity onPress={handleResendOtp} disabled={resending}>
+                <Text
+                  style={[
+                    styles.resendText,
+                    { color: BUYER_COLOR, marginBottom: 16 },
+                  ]}
+                >
+                  {resending ? t("Sending...") : t("Didn't receive code? Resend")}
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity onPress={() => router.back()}>
+              <Text style={[styles.resendText, { color: BUYER_COLOR }]}>
+                {t("Change Number")}
               </Text>
             </TouchableOpacity>
-          )}
-
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={[styles.resendText, { color: BUYER_COLOR }]}>
-              {t("Change Number")}
-            </Text>
-          </TouchableOpacity>
-        </View>
+          </View>
+        </ScrollView>
       </View>
     </ScreenWrapper>
   );

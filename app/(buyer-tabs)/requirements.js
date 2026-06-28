@@ -245,6 +245,36 @@ export default function RequirementsScreen() {
           </View>
         )}
 
+        {/* Track Delivery Action Button */}
+        {item.logisticsType === "farmer_delivery" && isFulfilled ? (
+          <TouchableOpacity
+            style={styles.trackDeliveryActiveBtn}
+            onPress={() => {
+              router.push({
+                pathname: "/track-delivery",
+                params: {
+                  cropName: item.cropName,
+                  farmerName: farmer.name,
+                  quantity: item.quantity,
+                  unit: item.unit,
+                },
+              });
+            }}
+          >
+            <MaterialCommunityIcons name="truck-delivery" size={18} color="#FFF" />
+            <Text style={styles.trackDeliveryActiveText}>{t("Track Delivery")}</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.trackDeliveryDisabledBtn}>
+            <MaterialCommunityIcons name="truck-delivery" size={18} color="#A0AEC0" />
+            <Text style={styles.trackDeliveryDisabledText}>
+              {item.logisticsType !== "farmer_delivery"
+                ? t("Track Delivery (Pickup Contract)")
+                : t("Track Delivery (Awaiting Farmer)")}
+            </Text>
+          </View>
+        )}
+
         {/* Footer: View Offers */}
         <View style={styles.cardActions}>
           <TouchableOpacity
@@ -709,5 +739,37 @@ const styles = StyleSheet.create({
     backgroundColor: "#E76F51",
     justifyContent: "center",
     alignItems: "center",
+  },
+  trackDeliveryActiveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#2A9D8F",
+    paddingVertical: 12,
+    borderRadius: 8,
+    gap: 8,
+    marginBottom: 12,
+  },
+  trackDeliveryActiveText: {
+    color: "#FFF",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  trackDeliveryDisabledBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EDF2F7",
+    paddingVertical: 12,
+    borderRadius: 8,
+    gap: 8,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  trackDeliveryDisabledText: {
+    color: "#A0AEC0",
+    fontWeight: "600",
+    fontSize: 13,
   },
 });

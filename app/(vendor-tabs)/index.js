@@ -1,8 +1,10 @@
 import { FontAwesome, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +15,7 @@ import {
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 import { VENDOR_COLOR } from "../../constants";
 import ScreenWrapper from "../../src/components/common/ScreenWrapper";
+import MarketTicker from "../../src/components/common/marketTicker";
 import { useAuth } from "../../src/context/AuthContext";
 
 export default function VendorDashboard() {
@@ -143,21 +146,49 @@ export default function VendorDashboard() {
     <ScreenWrapper>
       <ScrollView style={styles.scrollView}>
         <View style={styles.container}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.greeting}>{t("Welcome back,")}</Text>
-              <Text style={styles.userName}>
-                {user ? user.name : t("Vendor")}!
-              </Text>
+          {/* Header Gradient Box */}
+          <LinearGradient
+            colors={["#457B9D", "#1D3557"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.headerGradientBox}
+          >
+            <View style={styles.headerContentContainer}>
+              <View style={styles.headerLeft}>
+                <Text style={styles.greetingText}>{t("Welcome back,")}</Text>
+                <Text style={styles.userNameText}>{user ? user.name : t("Vendor")}!</Text>
+                
+                {/* Address and Level Info Box */}
+                <View style={styles.metaBox}>
+                  <View style={[styles.metaColumn, { flexShrink: 1 }]}>
+                    <MaterialCommunityIcons name="map-marker" size={14} color="#FFF" />
+                    <Text style={styles.metaText} numberOfLines={1}>
+                      {user?.address || t("Location N/A")}
+                    </Text>
+                  </View>
+                  <View style={styles.metaColumnDivider} />
+                  <View style={styles.metaColumn}>
+                    <MaterialCommunityIcons name="shield-star" size={14} color="#FFD700" />
+                    <Text style={styles.metaText}>{t("Verified Vendor")}</Text>
+                  </View>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={styles.profileButtonGradient}
+                onPress={() => router.push("/(vendor-tabs)/profile")}
+              >
+                {user?.profileImage ? (
+                  <Image source={{ uri: user.profileImage }} style={styles.avatarImageGradient} />
+                ) : (
+                  <FontAwesome name="user-circle" size={44} color="#FFFFFF" />
+                )}
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              style={styles.profileButton}
-              onPress={() => router.push("/(vendor-tabs)/profile")}
-            >
-              <FontAwesome name="user-circle" size={40} color="#457B9D" />
-            </TouchableOpacity>
-          </View>
+          </LinearGradient>
+
+          {/* Market Ticker Strip */}
+          <MarketTicker />
 
           {/* Stats Cards */}
           <View style={styles.statsContainer}>
@@ -270,6 +301,11 @@ const styles = StyleSheet.create({
   },
   profileButton: {
     padding: 5,
+  },
+  avatarImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
   },
   statsContainer: {
     flexDirection: "row",
@@ -384,5 +420,73 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#999",
     marginTop: 12,
+  },
+  headerGradientBox: {
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    marginBottom: 20,
+  },
+  headerContentContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  headerLeft: {
+    flex: 1,
+    marginRight: 10,
+  },
+  greetingText: {
+    fontSize: 13,
+    color: "rgba(255, 255, 255, 0.8)",
+  },
+  userNameText: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: "#FFFFFF",
+    marginTop: 2,
+  },
+  metaBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    marginTop: 12,
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+  },
+  metaColumn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  metaColumnDivider: {
+    width: 1,
+    height: 14,
+    backgroundColor: "rgba(255, 255, 255, 0.3)",
+    marginHorizontal: 8,
+  },
+  metaText: {
+    fontSize: 12,
+    color: "#FFFFFF",
+    fontWeight: "600",
+    flexShrink: 1,
+  },
+  profileButtonGradient: {
+    padding: 2,
+    borderRadius: 25,
+    borderWidth: 2,
+    borderColor: "rgba(255, 255, 255, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarImageGradient: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
 });

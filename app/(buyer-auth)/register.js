@@ -11,7 +11,6 @@ import {
   View,
 } from "react-native";
 // import { API_BASE_URL } from "../../secret";
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 import { BUYER_COLOR } from "../../constants";
 import Button from "../../src/components/common/Button";
 import Input from "../../src/components/common/Input";
@@ -20,7 +19,6 @@ import ScreenWrapper from "../../src/components/common/ScreenWrapper";
 export default function BuyerRegistrationScreen() {
   const router = useRouter();
   const { phone } = useLocalSearchParams(); // Get phone from Login screen
-  const [loading, setLoading] = useState(false);
 
   // use translation
   const { t } = useTranslation();
@@ -44,44 +42,23 @@ export default function BuyerRegistrationScreen() {
       );
     }
 
-    setLoading(true);
+    // Prepare Pending Profile Data
+    const pendingProfile = JSON.stringify({
+      companyName,
+      contactPerson,
+      email,
+    });
 
-    try {
-      // 2. Send OTP (Creates account in DB if not exists)
-      const res = await fetch(`${API_BASE_URL}/api/buyer/auth/send-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        // 3. Prepare Pending Profile Data
-        const pendingProfile = JSON.stringify({
-          companyName,
-          contactPerson,
-          email,
-        });
-
-        // 4. Navigate to OTP with profile data
-        router.push({
-          pathname: "/(buyer-auth)/otp",
-          params: {
-            mobileNumber: phone,
-            role: "buyer",
-            pendingProfile: pendingProfile,
-          },
-        });
-      } else {
-        Alert.alert(t("Error"), data.message || t("Registration failed."));
-      }
-    } catch (err) {
-      console.error(err);
-      Alert.alert(t("Network Error"), t("Could not connect to server."));
-    } finally {
-      setLoading(false);
-    }
+    // Navigate to OTP with profile data
+    router.push({
+      pathname: "/(buyer-auth)/otp",
+      params: {
+        mobileNumber: phone,
+        role: "buyer",
+        pendingProfile: pendingProfile,
+        triggerSend: "true",
+      },
+    });
   };
 
   return (
@@ -130,7 +107,7 @@ export default function BuyerRegistrationScreen() {
           <Button
             title={t("Send OTP & Verify")}
             onPress={handleRegister}
-            loading={loading}
+            loading={false}
             color={BUYER_COLOR}
           />
         </View>

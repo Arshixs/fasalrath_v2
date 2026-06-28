@@ -1,10 +1,13 @@
 import { FontAwesome, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import * as ImagePicker from "expo-image-picker";
+import { useRouter, useNavigation } from "expo-router";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Alert,
+  Image,
+  Linking,
   Modal,
   ScrollView,
   StyleSheet,
@@ -18,15 +21,20 @@ import Button from "../../src/components/common/Button";
 import LanguageDropdown from "../../src/components/common/LanguageDropdown";
 import ScreenWrapper from "../../src/components/common/ScreenWrapper";
 import { useAuth } from "../../src/context/AuthContext";
+import HelpModal from "../../src/components/common/HelpModal";
 import { VENDOR_COLOR } from "../../constants";
+
 
 export default function VendorProfileScreen() {
   const { user, signOut, setUser } = useAuth(); // Extracted setUser for optimistic updates
   const router = useRouter();
+  const navigation = useNavigation();
   const { t } = useTranslation();
 
   const [modalVisible, setModalVisible] = useState(false);
+  const [helpModalVisible, setHelpModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
+
 
   // Form state tracking the fields expected by the backend
   const [formData, setFormData] = useState({
@@ -36,6 +44,146 @@ export default function VendorProfileScreen() {
     address: user?.address || "",
   });
   const [errors, setErrors] = useState({});
+
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  const isAnyModalVisible = helpModalVisible || modalVisible;
+
+  useEffect(() => {
+    navigation.setOptions({
+      tabBarStyle: {
+        display: isAnyModalVisible ? "none" : "flex",
+        paddingTop: 4,
+        paddingBottom: 4,
+        height: 58,
+      },
+    });
+  }, [isAnyModalVisible, navigation]);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      if (!user?.token) return;
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/vendor/auth/my`, {
+          headers: { Authorization: `Bearer ${user.token}` },
+        });
+        const data = await response.json();
+        if (response.ok && data.vendor) {
+          if (setUser) {
+            setUser((prev) => ({ ...prev, ...data.vendor }));
+          }
+          setFormData({
+            name: data.vendor.name || "",
+            organizationName: data.vendor.organizationName || "",
+            gstNumber: data.vendor.gstNumber || "",
+            address: data.vendor.address || "",
+          });
+        }
+      } catch (err) {
+        console.error("Failed to fetch vendor profile:", err);
+      }
+    };
+    fetchProfile();
+  }, [user?.token]);
+
+  const handleUpdateImage = async (base64) => {
+    setUploadingImage(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/profile-image`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${user?.token}`,
+        },
+        body: JSON.stringify({ profileImage: base64 }),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        Alert.alert(t("Success"), t("Profile photo updated successfully"));
+        if (setUser) {
+          setUser((prev) => ({ ...prev, profileImage: base64 }));
+        }
+      } else {
+        throw new Error(data.message || "Upload failed");
+      }
+    } catch (err) {
+      Alert.alert(t("Error"), err.message || t("Failed to upload image"));
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const takePhoto = async () => {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert(t('Permission Denied'), t('Camera permission is required to take a photo.'));
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets?.[0]?.base64) {
+      const base64Image = `data:image/jpeg;base64,${result.assets[0].base64}`;
+      handleUpdateImage(base64Image);
+    }
+  };
+
+  const pickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert(t('Permission Denied'), t('Gallery permission is required to choose a photo.'));
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets?.[0]?.base64) {
+      const base64Image = `data:image/jpeg;base64,${result.assets[0].base64}`;
+      handleUpdateImage(base64Image);
+    }
+  };
+
+  const deletePhoto = async () => {
+    Alert.alert(
+      t("Delete Photo"),
+      t("Are you sure you want to remove your profile photo?"),
+      [
+        { text: t("Cancel"), style: "cancel" },
+        {
+          text: t("Remove"),
+          style: "destructive",
+          onPress: () => handleUpdateImage(""),
+        },
+      ]
+    );
+  };
+
+  const handleAvatarPress = () => {
+    const options = [
+      { text: t("Take Photo"), onPress: takePhoto },
+      { text: t("Choose from Gallery"), onPress: pickImage },
+    ];
+    if (user?.profileImage) {
+      options.push({ text: t("Remove Photo"), onPress: deletePhoto, style: "destructive" });
+    }
+    options.push({ text: t("Cancel"), style: "cancel" });
+
+    Alert.alert(
+      t("Profile Photo"),
+      t("Choose an option"),
+      options
+    );
+  };
 
   const handleSignOut = () => {
     signOut();
@@ -118,6 +266,7 @@ export default function VendorProfileScreen() {
     }
   };
 
+
   return (
     <ScreenWrapper style={styles.wrapper}>
       <LanguageDropdown />
@@ -130,7 +279,23 @@ export default function VendorProfileScreen() {
           {/* Profile Info Card */}
           <View style={styles.profileCard}>
             <View style={styles.profileHeader}>
-              <FontAwesome name="user-circle" size={50} color="#457B9D" />
+              <TouchableOpacity
+                style={styles.avatarContainer}
+                onPress={handleAvatarPress}
+                disabled={uploadingImage}
+                activeOpacity={0.8}
+              >
+                {uploadingImage ? (
+                  <ActivityIndicator size="small" color="#457B9D" />
+                ) : user?.profileImage ? (
+                  <Image source={{ uri: user.profileImage }} style={styles.avatarImage} />
+                ) : (
+                  <FontAwesome name="user-circle" size={50} color="#457B9D" />
+                )}
+                <View style={styles.cameraIconBadge}>
+                  <MaterialCommunityIcons name="camera" size={12} color="#FFF" />
+                </View>
+              </TouchableOpacity>
               <View style={styles.profileInfo}>
                 <Text style={styles.profileorganizationName}>
                   {user?.organizationName || t("Vendor Organisation")}
@@ -197,6 +362,21 @@ export default function VendorProfileScreen() {
                 size={24}
                 color="#CCC"
               />
+            </TouchableOpacity>
+          </View>
+
+          {/* Help & Support Section */}
+          <Text style={styles.sectionTitle}>{t("Help & Support")}</Text>
+          <View style={styles.supportContainer}>
+            <Text style={styles.supportDescription}>
+              {t("Need help? Tell us your problem and choose how to resolve it.")}
+            </Text>
+            <TouchableOpacity
+              style={[styles.supportButton, { flex: 0, width: "100%", backgroundColor: VENDOR_COLOR }]}
+              onPress={() => setHelpModalVisible(true)}
+            >
+              <MaterialCommunityIcons name="help-circle-outline" size={20} color="#FFF" />
+              <Text style={styles.supportButtonText}>{t("Help")}</Text>
             </TouchableOpacity>
           </View>
 
@@ -400,7 +580,13 @@ export default function VendorProfileScreen() {
           </View>
         </View>
       </Modal>
+      <HelpModal
+        visible={helpModalVisible}
+        onClose={() => setHelpModalVisible(false)}
+        user={user}
+      />
     </ScreenWrapper>
+
   );
 }
 
@@ -439,6 +625,40 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 20,
+  },
+  avatarContainer: {
+    position: "relative",
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: "#F4F9F9",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  avatarImage: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+  },
+  cameraIconBadge: {
+    position: "absolute",
+    bottom: -2,
+    right: -2,
+    backgroundColor: "#457B9D",
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: "#FFF",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 1,
+    elevation: 2,
   },
   profileInfo: {
     marginLeft: 16,
@@ -517,6 +737,37 @@ const styles = StyleSheet.create({
   signOutContainer: {
     marginTop: 16,
     marginBottom: 40,
+  },
+  supportContainer: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  supportDescription: {
+    fontSize: 14,
+    color: "#666",
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  supportButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
+    borderRadius: 12,
+    gap: 8,
+  },
+  supportButtonText: {
+    color: "#FFF",
+    fontWeight: "700",
+    fontSize: 15,
   },
 
   /* --- MODAL STYLES --- */

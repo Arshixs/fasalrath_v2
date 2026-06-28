@@ -6,7 +6,7 @@ import {
 import { useRouter } from "expo-router";
 import { Drawer } from "expo-router/drawer";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useAuth } from "../../src/context/AuthContext";
 
 // Custom Sidebar Component
@@ -28,7 +28,11 @@ function CustomDrawerContent(props) {
         onPress={handleProfilePress}
         activeOpacity={0.7}
       >
-        <FontAwesome name="user-circle" size={60} color="#2A9D8F" />
+        {user?.profileImage ? (
+          <Image source={{ uri: user.profileImage }} style={styles.avatarImage} />
+        ) : (
+          <FontAwesome name="user-circle" size={60} color="#2A9D8F" />
+        )}
         <View style={styles.textContainer}>
           <Text style={styles.userName}>{user?.name || t("Farmer")}</Text>
           <Text style={styles.viewProfileText}>{t("View Profile")}</Text>
@@ -49,6 +53,7 @@ export default function DrawerLayout() {
         headerShown: false, // Hides the default top bar globally
         drawerActiveTintColor: "#2A9D8F",
       }}
+      backBehavior="history"
     >
       <Drawer.Screen name="(tabs)" options={{ drawerLabel: t("Home") }} />
       <Drawer.Screen
@@ -97,6 +102,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#f8f9fa",
     marginBottom: 10,
     alignItems: "center",
+  },
+  avatarImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
   },
   userName: {
     fontSize: 18,

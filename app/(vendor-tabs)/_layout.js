@@ -13,12 +13,15 @@ export default function VendorTabLayout() {
         tabBarActiveTintColor: "#457B9D", // Vendor Blue
         tabBarInactiveTintColor: "#888",
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: "600",
         },
         tabBarStyle: {
           paddingTop: 4,
+          paddingBottom: 4,
+          height: 58,
         },
+        tabBarAllowFontScaling: false,
       }}
     >
       <Tabs.Screen

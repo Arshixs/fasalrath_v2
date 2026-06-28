@@ -36,12 +36,15 @@ export default function GovtTabLayout() {
         tabBarActiveTintColor: "#606C38",
         tabBarInactiveTintColor: "#888",
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: "600",
         },
         tabBarStyle: {
           paddingTop: 4,
+          paddingBottom: 4,
+          height: 58,
         },
+        tabBarAllowFontScaling: false,
       }}
     >
       <Tabs.Screen

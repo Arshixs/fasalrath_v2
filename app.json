@@ -9,7 +9,11 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.manishgupta.FasalRath",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +22,12 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.abhigupta0507.AgriTech_Frontend"
+      "package": "com.abhigupta0507.AgriTech_Frontend",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyAm1FRdu2r1xGVlO7uB0RZkO0APWBDDS3w"
+        }
+      }
     },
     "web": {
       "output": "static",
@@ -52,8 +61,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "d4829aeb-e3b5-4b2d-ae29-097848cffd80"
+        "projectId": "4ae3ba1f-3225-4cdd-b7b6-3a87ba151a78"
       }
-    }
+    },
+    "owner": "manish_gupta1234"
   }
 }

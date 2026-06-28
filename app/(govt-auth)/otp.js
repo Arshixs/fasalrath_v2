@@ -3,9 +3,9 @@
 import { FontAwesome } from "@expo/vector-icons";
 import axios from "axios";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Text, TouchableOpacity, View, TextInput, ScrollView, Platform } from "react-native";
 // import { API_BASE_URL } from "../../secret";
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 import { GOVERNMENT_COLOR } from "../../constants";
@@ -20,12 +20,38 @@ export default function GovtOtpScreen() {
   const { t } = useTranslation();
   const { signInGovt } = useAuth();
 
-  const { mobileNumber } = useLocalSearchParams();
+  const { mobileNumber, triggerSend } = useLocalSearchParams();
 
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (triggerSend === "true") {
+      const sendOtpOnMount = async () => {
+        setLoading(true);
+        try {
+          await axios.post(
+            `${API_BASE_URL}/api/govt/auth/send-otp`,
+            { phone: mobileNumber }
+          );
+          setCooldown(60);
+        } catch (err) {
+          console.error(err);
+          Alert.alert(
+            t("Error"),
+            t(err.response?.data?.message || "Failed to send OTP")
+          );
+          router.back();
+        } finally {
+          setLoading(false);
+        }
+      };
+      sendOtpOnMount();
+    }
+  }, [triggerSend, mobileNumber]);
 
   useEffect(() => {
     if (cooldown === 0) return;
@@ -64,7 +90,7 @@ export default function GovtOtpScreen() {
       // Start cooldown
       setCooldown(60);
     } catch (err) {
-      alert(err.message || "Error resending OTP");
+      alert(t(err.message) || t("Error resending OTP"));
     } finally {
       setResending(false);
     }
@@ -92,7 +118,7 @@ export default function GovtOtpScreen() {
       console.error(err);
       Alert.alert(
         t("Error"),
-        err.response?.data?.message || t("Failed to verify OTP"),
+        t(err.response?.data?.message || "Failed to verify OTP"),
       );
     } finally {
       setLoading(false);
@@ -100,7 +126,7 @@ export default function GovtOtpScreen() {
   };
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={Platform.OS === "ios"}>
       <View style={styles.container}>
         <TouchableOpacity
           style={styles.backButton}
@@ -108,56 +134,92 @@ export default function GovtOtpScreen() {
         >
           <FontAwesome name="arrow-left" size={20} color="#264653" />
         </TouchableOpacity>
-        <Text style={styles.title}>{t("Verify OTP")}</Text>
-        <Text style={styles.subtitle}>
-          {t("Enter the 6-digit code sent to")}
-          {"\n"}
-          <Text style={styles.subtitleHighlight}>{mobileNumber}</Text>
-        </Text>
-        <Input
-          label={t("OTP Code")}
-          value={otp}
-          onChangeText={setOtp}
-          placeholder="XXXXXX"
-          keyboardType="number-pad"
-          maxLength={6}
-          style={styles.otpInput}
-        />
-        <Button
-          title={t("Verify & Proceed")}
-          onPress={handleVerifyOtp}
-          loading={loading}
-          style={{ marginTop: 20 }}
-          color={GOVERNMENT_COLOR}
-        />
 
-        {/* Grouped both text elements inside the resendContainer */}
-        <View style={styles.resendContainer}>
-          {cooldown > 0 ? (
-            <Text
-              style={[styles.resendText, { color: "#888", marginBottom: 16 }]}
-            >
-              {t("Resend OTP in")} {cooldown}s
-            </Text>
-          ) : (
-            <TouchableOpacity onPress={handleResendOtp} disabled={resending}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContainer}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={styles.title}>{t("Verify OTP")}</Text>
+          <Text style={styles.subtitle}>
+            {t("Enter the 6-digit code sent to")}
+            {"\n"}
+            <Text style={styles.subtitleHighlight}>{mobileNumber}</Text>
+          </Text>
+
+          <Text style={styles.inputLabel}>{t("OTP Code")}</Text>
+          <View style={styles.otpWrapper}>
+            <View style={styles.otpContainer} pointerEvents="none">
+              {Array.from({ length: 6 }).map((_, index) => {
+                const digit = otp[index] || "";
+                const isFocused = index === otp.length;
+                return (
+                  <View
+                    key={index}
+                    style={[
+                      styles.otpBox,
+                      isFocused && [styles.otpBoxFocused, { borderColor: GOVERNMENT_COLOR }],
+                      digit !== "" && [styles.otpBoxFilled, { borderColor: GOVERNMENT_COLOR, backgroundColor: GOVERNMENT_COLOR + "0A" }],
+                    ]}
+                  >
+                    <Text style={styles.otpBoxText}>{digit}</Text>
+                  </View>
+                );
+              })}
+            </View>
+
+            <TextInput
+              ref={inputRef}
+              value={otp}
+              onChangeText={(text) => {
+                const clean = text.replace(/[^0-9]/g, "");
+                setOtp(clean.slice(0, 6));
+              }}
+              keyboardType="number-pad"
+              maxLength={6}
+              style={styles.hiddenInput}
+              autoFocus={true}
+              selectionColor="transparent"
+              autoCorrect={false}
+              spellCheck={false}
+            />
+          </View>
+
+          <Button
+            title={t("Verify & Proceed")}
+            onPress={handleVerifyOtp}
+            loading={loading}
+            style={{ marginTop: 20 }}
+            color={GOVERNMENT_COLOR}
+          />
+
+          <View style={styles.resendContainer}>
+            {cooldown > 0 ? (
               <Text
-                style={[
-                  styles.resendText,
-                  { color: GOVERNMENT_COLOR, marginBottom: 16 },
-                ]}
+                style={[styles.resendText, { color: "#888", marginBottom: 16 }]}
               >
-                {resending ? t("Sending...") : t("Didn't receive code? Resend")}
+                {t("Resend OTP in")} {cooldown}s
+              </Text>
+            ) : (
+              <TouchableOpacity onPress={handleResendOtp} disabled={resending}>
+                <Text
+                  style={[
+                    styles.resendText,
+                    { color: GOVERNMENT_COLOR, marginBottom: 16 },
+                  ]}
+                >
+                  {resending ? t("Sending...") : t("Didn't receive code? Resend")}
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity onPress={() => router.back()}>
+              <Text style={[styles.resendText, { color: GOVERNMENT_COLOR }]}>
+                {t("Change Number")}
               </Text>
             </TouchableOpacity>
-          )}
-
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={[styles.resendText, { color: GOVERNMENT_COLOR }]}>
-              {t("Change Number")}
-            </Text>
-          </TouchableOpacity>
-        </View>
+          </View>
+        </ScrollView>
       </View>
     </ScreenWrapper>
   );

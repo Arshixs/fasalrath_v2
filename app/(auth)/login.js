@@ -13,7 +13,6 @@ export default function LoginScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const [mobileNumber, setMobileNumber] = useState("");
-  const [loading, setLoading] = useState(false);
 
   const handleSendOTP = async () => {
     if (mobileNumber.length !== 10) {
@@ -28,36 +27,10 @@ export default function LoginScreen() {
       return;
     }
 
-
-    setLoading(true);
-    const fullPhoneNumber = `+91${mobileNumber}`;
-
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/farmer-auth/send-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: fullPhoneNumber }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        router.push({
-          pathname: "/(auth)/otp",
-          params: { mobileNumber: mobileNumber, role: "farmer" },
-        });
-      } else {
-        Alert.alert(t("Error"), data.message || t("Failed to send OTP"));
-      }
-    } catch (err) {
-      console.error(err);
-      Alert.alert(
-        t("Network Error"),
-        t("Check your connection and IP address."),
-      );
-    } finally {
-      setLoading(false);
-    }
+    router.push({
+      pathname: "/(auth)/otp",
+      params: { mobileNumber: mobileNumber, role: "farmer", triggerSend: "true" },
+    });
   };
 
   const handleNumberEnter = (text) => {
@@ -92,7 +65,7 @@ export default function LoginScreen() {
         <Button
           title={t("Send OTP")}
           onPress={handleSendOTP}
-          loading={loading}
+          loading={false}
         />
       </View>
     </ScreenWrapper>

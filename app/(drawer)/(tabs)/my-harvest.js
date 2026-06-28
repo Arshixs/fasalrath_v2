@@ -1,12 +1,13 @@
 // app/(tabs)/my-harvest.js - COMPLETE UPDATED VERSION WITH FRONTEND FILTERING
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useRouter, useNavigation } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Modal,
   RefreshControl,
   ScrollView,
@@ -25,6 +26,7 @@ export default function MyHarvestScreen() {
   const { user } = useAuth();
   const authToken = user?.token;
   const router = useRouter();
+  const navigation = useNavigation();
   const { t } = useTranslation();
 
   const [loading, setLoading] = useState(true);
@@ -39,6 +41,17 @@ export default function MyHarvestScreen() {
   const [minimumPrice, setMinimumPrice] = useState("");
   const [mspData, setMspData] = useState(null);
   const [loadingMSP, setLoadingMSP] = useState(false);
+
+  useEffect(() => {
+    navigation.setOptions({
+      tabBarStyle: {
+        display: showSaleModal ? "none" : "flex",
+        paddingTop: 4,
+        paddingBottom: 4,
+        height: 58,
+      },
+    });
+  }, [showSaleModal, navigation]);
 
   const fetchOutputs = async () => {
     if (!authToken) return;
@@ -671,33 +684,34 @@ export default function MyHarvestScreen() {
         </ScrollView>
       </View>
 
-      <ScrollView
+      <FlatList
         style={styles.container}
+        contentContainerStyle={[styles.outputsList, filteredOutputs.length === 0 && { flexGrow: 1 }]}
+        data={filteredOutputs}
+        keyExtractor={(item) => item._id}
+        renderItem={({ item }) => renderOutputCard(item)}
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={5}
+        removeClippedSubviews={true}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-      >
-        {/* Summary Stats */}
-        <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{filteredOutputs.length}</Text>
-            <Text style={styles.statLabel}>{t("Total Harvests")}</Text>
+        ListHeaderComponent={
+          <View style={styles.statsContainer}>
+            <View style={styles.statCard}>
+              <Text style={styles.statValue}>{filteredOutputs.length}</Text>
+              <Text style={styles.statLabel}>{t("Total Harvests")}</Text>
+            </View>
+            <View style={styles.statCard}>
+              <Text style={[styles.statValue, { color: "#4CAF50" }]}>
+                {cropOutputs.filter((o) => o.qualityStatus === "approved").length}
+              </Text>
+              <Text style={styles.statLabel}>{t("Certified")}</Text>
+            </View>
           </View>
-          {/* <View style={styles.statCard}>
-            <Text style={[styles.statValue, { color: "#2A9D8F" }]}>
-              {cropOutputs.filter((o) => o.status === "available").length}
-            </Text>
-            <Text style={styles.statLabel}>{t("Available")}</Text>
-          </View> */}
-          <View style={styles.statCard}>
-            <Text style={[styles.statValue, { color: "#4CAF50" }]}>
-              {cropOutputs.filter((o) => o.qualityStatus === "approved").length}
-            </Text>
-            <Text style={styles.statLabel}>{t("Certified")}</Text>
-          </View>
-        </View>
-
-        {filteredOutputs.length === 0 ? (
+        }
+        ListEmptyComponent={
           <View style={styles.emptyState}>
             <MaterialCommunityIcons name="tray-remove" size={64} color="#CCC" />
             <Text style={styles.emptyText}>{t("No crop outputs yet")}</Text>
@@ -709,12 +723,8 @@ export default function MyHarvestScreen() {
                   })}
             </Text>
           </View>
-        ) : (
-          <View style={styles.outputsList}>
-            {filteredOutputs.map(renderOutputCard)}
-          </View>
-        )}
-      </ScrollView>
+        }
+      />
 
       {/* Sale Modal */}
       <Modal

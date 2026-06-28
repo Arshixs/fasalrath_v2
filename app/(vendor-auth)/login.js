@@ -47,12 +47,14 @@ export default function VendorLoginScreen() {
           params: { phone: fullPhoneNumber },
         });
       } else if (checkRes.ok && checkData.exists === true) {
-        // Returning vendor → send OTP and navigate
-        await sendOtpAndNavigate(fullPhoneNumber);
+        router.push({
+          pathname: "/(vendor-auth)/otp",
+          params: { mobileNumber: fullPhoneNumber, role: "vendor", triggerSend: "true" },
+        });
       } else {
         Alert.alert(
           t("Error"),
-          checkData.message || t("Something went wrong."),
+          t(checkData.message || "Something went wrong."),
         );
       }
     } catch (err) {
@@ -63,33 +65,6 @@ export default function VendorLoginScreen() {
       );
     } finally {
       setLoading(false);
-    }
-  };
-
-  const sendOtpAndNavigate = async (phone) => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/vendor/auth/send-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        Alert.alert(
-          t("Welcome Back"),
-          t("OTP sent to your registered number."),
-        );
-        router.push({
-          pathname: "/(vendor-auth)/otp",
-          params: { mobileNumber: phone, role: "vendor" },
-        });
-      } else {
-        Alert.alert(t("Error"), data.message || t("Failed to send OTP"));
-      }
-    } catch (err) {
-      Alert.alert(t("Error"), t("Failed to send OTP request."));
     }
   };
 

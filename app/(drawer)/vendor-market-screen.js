@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Dimensions,
+  FlatList,
   Modal,
   RefreshControl,
   ScrollView,
@@ -644,42 +645,49 @@ export default function VendorMarketScreen() {
         </View> */}
       </View>
 
-      <ScrollView
+      <FlatList
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, filteredProducts.length === 0 && { flexGrow: 1 }]}
+        data={error ? [] : filteredProducts}
+        keyExtractor={(item) => item._id}
+        renderItem={({ item }) => renderProductCard(item)}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        removeClippedSubviews={true}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-      >
-        {error && (
-          <View style={styles.errorBanner}>
-            <MaterialCommunityIcons
-              name="alert-circle"
-              size={20}
-              color="#E76F51"
-            />
-            <Text style={styles.errorBannerText}>{error}</Text>
-          </View>
-        )}
-
-        {filteredProducts.length === 0 && !error ? (
-          <View style={styles.emptyContainer}>
-            <MaterialCommunityIcons name="store-off" size={64} color="#CCC" />
-            <Text style={styles.emptyText}>
-              {categoryFilter === "all"
-                ? t("No products available")
-                : t("No {{category}} products found", {
-                    category: categoryFilter,
-                  })}
-            </Text>
-            <Text style={styles.emptySubtext}>
-              {t("Check back later for new listings")}
-            </Text>
-          </View>
-        ) : (
-          filteredProducts.map(renderProductCard)
-        )}
-      </ScrollView>
+        ListHeaderComponent={
+          error ? (
+            <View style={styles.errorBanner}>
+              <MaterialCommunityIcons
+                name="alert-circle"
+                size={20}
+                color="#E76F51"
+              />
+              <Text style={styles.errorBannerText}>{error}</Text>
+            </View>
+          ) : null
+        }
+        ListEmptyComponent={
+          !error ? (
+            <View style={styles.emptyContainer}>
+              <MaterialCommunityIcons name="store-off" size={64} color="#CCC" />
+              <Text style={styles.emptyText}>
+                {categoryFilter === "all"
+                  ? t("No products available")
+                  : t("No {{category}} products found", {
+                      category: categoryFilter,
+                    })}
+              </Text>
+              <Text style={styles.emptySubtext}>
+                {t("Check back later for new listings")}
+              </Text>
+            </View>
+          ) : null
+        }
+      />
     </ScreenWrapper>
   );
 }

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { styles } from '../../styles/common/InputStyles';
 
-const Input = ({ label, value, onChangeText, placeholder, keyboardType = 'default' }) => (
+const Input = ({ label, value, onChangeText, placeholder, keyboardType = 'default', ...rest }) => (
   <View style={styles.container}>
     <Text style={styles.label}>{label}</Text>
     <TextInput
@@ -12,6 +12,7 @@ const Input = ({ label, value, onChangeText, placeholder, keyboardType = 'defaul
       placeholder={placeholder}
       keyboardType={keyboardType}
       placeholderTextColor="#888"
+      {...rest}
     />
   </View>
 );

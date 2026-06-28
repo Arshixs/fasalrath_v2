@@ -24,7 +24,24 @@ const RootLayout = () => {
     const atRootIndex = segments.length === 0;
 
     if (user) {
-      // --- (No changes to this logic) ---
+      // Role-based redirect on app startup / session restore
+      // BUT: if farmer profile is incomplete, let them go to register page
+      if (inAuthGroup || atRootIndex) {
+        if (user.role === 'farmer') {
+          if (user.isProfileComplete === false) {
+            // New farmer — allow register page to load
+            if (atRootIndex) router.replace('/(auth)/register');
+          } else {
+            router.replace('/(drawer)/(tabs)');
+          }
+        } else if (user.role === 'buyer') {
+          router.replace('/(buyer-tabs)');
+        } else if (user.role === 'vendor') {
+          router.replace('/(vendor-tabs)');
+        } else if (user.role === 'govt') {
+          router.replace('/(govt-tabs)');
+        }
+      }
     } else {
       if (!inAuthGroup && !atRootIndex) {
         router.replace('/welcome');
@@ -74,6 +91,8 @@ const RootLayout = () => {
       <Stack.Screen name="post-requirement" />
       <Stack.Screen name="listing-details" />
       <Stack.Screen name="bidding-room" />
+      <Stack.Screen name="buyer-invoices" />
+      <Stack.Screen name="track-delivery" />
 
       {/* --- GOVT TOP-LEVEL SCREENS --- */}
       <Stack.Screen name="approval-details" />

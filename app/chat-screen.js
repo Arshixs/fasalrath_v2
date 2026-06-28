@@ -77,7 +77,7 @@ export default function ChatScreen() {
   };
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={false}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <FontAwesome name="arrow-left" size={20} color="#264653" />

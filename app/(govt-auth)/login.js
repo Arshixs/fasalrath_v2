@@ -1,11 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import axios from "axios";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, TouchableOpacity, View, Text } from "react-native";
-// import { API_BASE_URL } from "../../secret";
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 import { GOVERNMENT_COLOR } from "../../constants";
 import Button from "../../src/components/common/Button";
 import Input from "../../src/components/common/Input";
@@ -16,7 +13,6 @@ export default function GovtLoginScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const [phone, setPhone] = useState("");
-  const [loading, setLoading] = useState(false);
 
   const handleSendOtp = async () => {
     if (!phone || phone.length !== 10) {
@@ -26,29 +22,12 @@ export default function GovtLoginScreen() {
       );
     }
 
-    setLoading(true);
     const fullPhoneNumber = `+91${phone}`;
 
-    try {
-      const response = await axios.post(
-        `${API_BASE_URL}/api/govt/auth/send-otp`,
-        { phone: fullPhoneNumber }
-      );
-
-      Alert.alert(t("Success"), response.data.message);
-      router.push({
-        pathname: "/(govt-auth)/otp",
-        params: { mobileNumber: fullPhoneNumber, role: "govt" },
-      });
-    } catch (err) {
-      console.error(err);
-      Alert.alert(
-        t("Error"),
-        err.response?.data?.message || t("Failed to send OTP")
-      );
-    } finally {
-      setLoading(false);
-    }
+    router.push({
+      pathname: "/(govt-auth)/otp",
+      params: { mobileNumber: fullPhoneNumber, role: "govt", triggerSend: "true" },
+    });
   };
 
   const handleNumberEnter = (text) => {
@@ -91,7 +70,7 @@ export default function GovtLoginScreen() {
         <Button
           title={t("Send OTP")}
           onPress={handleSendOtp}
-          loading={loading}
+          loading={false}
           color={GOVERNMENT_COLOR}
         />
       </View>

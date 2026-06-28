@@ -1,7 +1,7 @@
 // File: src/context/AuthContext.js
 
 import { useRouter } from "expo-router";
-import * as SecureStore from "expo-secure-store";
+import * as SecureStore from "../utils/secureStoreHelper";
 import React, { createContext, useContext, useEffect, useState } from "react";
 
 const AuthContext = createContext(null);
@@ -32,30 +32,48 @@ export const AuthProvider = ({ children }) => {
     loadUser();
   }, []);
 
+  useEffect(() => {
+    const persistUser = async () => {
+      if (!isLoading && user) {
+        try {
+          const { profileImage, ...userToPersist } = user;
+          await SecureStore.setItemAsync("user", JSON.stringify(userToPersist));
+        } catch (e) {
+          console.error("Failed to persist user data:", e);
+        }
+      }
+    };
+    persistUser();
+  }, [user, isLoading]);
+
   const signInFarmer = async (userData) => {
     const farmerUser = { ...userData, role: "farmer" };
-    await SecureStore.setItemAsync("user", JSON.stringify(farmerUser));
+    const { profileImage, ...userToPersist } = farmerUser;
+    await SecureStore.setItemAsync("user", JSON.stringify(userToPersist));
     setUser(farmerUser);
-    router.replace("/(tabs)");
+    router.replace("/(drawer)/(tabs)");
   };
 
   const signInVendor = async (vendorData) => {
     const vendorUser = { ...vendorData, role: "vendor" };
-    await SecureStore.setItemAsync("user", JSON.stringify(vendorUser));
+    const { profileImage, ...userToPersist } = vendorUser;
+    await SecureStore.setItemAsync("user", JSON.stringify(userToPersist));
     setUser(vendorUser);
     router.replace("/(vendor-tabs)");
   };
 
   const signInBuyer = async (buyerData) => {
     const buyerUser = { ...buyerData, role: "buyer" };
-    await SecureStore.setItemAsync("user", JSON.stringify(buyerUser));
+    const { profileImage, ...userToPersist } = buyerUser;
+    await SecureStore.setItemAsync("user", JSON.stringify(userToPersist));
     setUser(buyerUser);
     router.replace("/(buyer-tabs)");
   };
 
   const signInGovt = async (govtData) => {
     const govtUser = { ...govtData, role: "govt" };
-    await SecureStore.setItemAsync("user", JSON.stringify(govtUser));
+    const { profileImage, ...userToPersist } = govtUser;
+    await SecureStore.setItemAsync("user", JSON.stringify(userToPersist));
     setUser(govtUser);
 
     // Route based on profile completion and verification status

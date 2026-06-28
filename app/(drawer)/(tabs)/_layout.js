@@ -14,12 +14,15 @@ export default function TabsLayout() {
         tabBarActiveTintColor: FARMER_COLOR,
         tabBarInactiveTintColor: "#888",
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: "600",
         },
         tabBarStyle: {
           paddingTop: 4,
+          paddingBottom: 4,
+          height: 58,
         },
+        tabBarAllowFontScaling: false,
       }}
     >
       <Tabs.Screen

@@ -106,18 +106,18 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 // Nothing to load on device
 export const loadPestModel = async () => true;
 
-export const runPestInference = async (imageUri, authToken) => {
+export const runPestInference = async (imageUri, crop = 'maize') => {
   const base64 = await FileSystem.readAsStringAsync(imageUri, {
     encoding: FileSystem.EncodingType.Base64,
   });
 
   const response = await fetch(`${API_BASE_URL}/api/ml/analyze`, {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-  body: JSON.stringify({ image: base64 }),
-});
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ image: base64, crop }),
+  });
 
   if (!response.ok) throw new Error('Inference failed');
   return await response.json();

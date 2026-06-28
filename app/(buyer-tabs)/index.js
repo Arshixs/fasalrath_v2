@@ -1,8 +1,10 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +14,7 @@ import {
 // import { API_BASE_URL } from "../../secret";
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 import ScreenWrapper from "../../src/components/common/ScreenWrapper";
+import MarketTicker from "../../src/components/common/marketTicker";
 import { useAuth } from "../../src/context/AuthContext";
 
 export default function BuyerDashboard() {
@@ -42,6 +45,13 @@ export default function BuyerDashboard() {
       icon: "clipboard-plus", // Represents adding a new item to that list
       color: "#E76F51",
       route: "/post-requirement",
+    },
+    {
+      title: t("Invoices & Payments"),
+      icon: "file-document-outline",
+      color: "#2A9D8F",
+      route: "/buyer-invoices",
+      fullWidth: true,
     },
   ];
 
@@ -144,61 +154,88 @@ export default function BuyerDashboard() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
       >
-        {/* Modern Header Section */}
-        <View style={styles.headerContainer}>
-          <View style={styles.headerContent}>
-            <View>
-              <Text style={styles.greeting}>{t("Welcome back,")}</Text>
-              <Text style={styles.userName} numberOfLines={1}>
-                {/* Prefer contact person, then company name, then auth name */}
-                {profileData?.companyName || user?.name || t("Buyer")}
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={styles.profileButton}
-              onPress={() => router.push("/(buyer-tabs)/profile")}
-            >
-              <View style={styles.avatarPlaceholder}>
-                <Text style={styles.avatarText}>
-                  {(profileData?.companyName || user?.name || "B")
-                    .charAt(0)
-                    .toUpperCase()}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Floating Stats Section */}
-        <View style={styles.statsWrapper}>
-          {stats.map((stat, index) => (
-            <View key={index} style={styles.statCard}>
-              <View
-                style={[
-                  styles.iconCircle,
-                  { backgroundColor: stat.color + "20" },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name={stat.icon}
-                  size={22}
-                  color={stat.color}
-                />
-              </View>
-              <Text style={styles.statValue}>{stat.value}</Text>
-              <Text style={styles.statLabel}>{stat.label}</Text>
-            </View>
-          ))}
-        </View>
-
         <View style={styles.bodyContainer}>
+          {/* Header Gradient Box */}
+          <LinearGradient
+            colors={["#E76F51", "#9B2226"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.headerGradientBox}
+          >
+            <View style={styles.headerContent}>
+              <View style={styles.headerLeft}>
+                <Text style={styles.greetingText}>{t("Welcome back,")}</Text>
+                <Text style={styles.userNameText} numberOfLines={1}>
+                  {profileData?.companyName || user?.name || t("Buyer")}
+                </Text>
+                
+                {/* Address and Level Info Box */}
+                <View style={styles.metaBox}>
+                  <View style={[styles.metaColumn, { flexShrink: 1 }]}>
+                    <MaterialCommunityIcons name="map-marker" size={14} color="#FFF" />
+                    <Text style={styles.metaText} numberOfLines={1}>
+                      {user?.address || t("Location N/A")}
+                    </Text>
+                  </View>
+                  <View style={styles.metaColumnDivider} />
+                  <View style={styles.metaColumn}>
+                    <MaterialCommunityIcons name="shield-star" size={14} color="#FFD700" />
+                    <Text style={styles.metaText}>{t("Premium Buyer")}</Text>
+                  </View>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={styles.profileButtonGradient}
+                onPress={() => router.push("/(buyer-tabs)/profile")}
+              >
+                {user?.profileImage ? (
+                  <Image source={{ uri: user.profileImage }} style={styles.avatarImageGradient} />
+                ) : (
+                  <View style={styles.avatarPlaceholderGradient}>
+                    <Text style={styles.avatarTextGradient}>
+                      {(profileData?.companyName || user?.name || "B")
+                        .charAt(0)
+                        .toUpperCase()}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
+          </LinearGradient>
+
+          {/* Stats Section */}
+          <View style={styles.statsWrapperBox}>
+            {stats.map((stat, index) => (
+              <View key={index} style={styles.statCard}>
+                <View
+                  style={[
+                    styles.iconCircle,
+                    { backgroundColor: stat.color + "20" },
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name={stat.icon}
+                    size={22}
+                    color={stat.color}
+                  />
+                </View>
+                <Text style={styles.statValue}>{stat.value}</Text>
+                <Text style={styles.statLabel}>{stat.label}</Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Market Ticker Strip */}
+          <MarketTicker />
+
           {/* Quick Actions */}
           <Text style={styles.sectionTitle}>{t("Quick Actions")}</Text>
           <View style={styles.actionsGrid}>
             {quickActions.map((action) => (
               <TouchableOpacity
                 key={action.title}
-                style={styles.actionCard}
+                style={[styles.actionCard, action.fullWidth && { width: "100%" }]}
                 onPress={() => router.push(action.route)}
                 activeOpacity={0.7}
               >
@@ -372,18 +409,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  avatarImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+  },
   avatarText: {
     color: "#FFF",
     fontSize: 20,
     fontWeight: "bold",
   },
 
-  // Floating Stats
-  statsWrapper: {
+  // Stats Wrapper Box
+  statsWrapperBox: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    marginTop: -35, // Pull up to overlap header
+    marginBottom: 20,
   },
   statCard: {
     flex: 1,
@@ -542,5 +583,82 @@ const styles = StyleSheet.create({
     color: "#999",
     marginTop: 8,
     fontSize: 14,
+  },
+  headerGradientBox: {
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    marginBottom: 20,
+    marginTop: 10,
+  },
+  headerLeft: {
+    flex: 1,
+    marginRight: 10,
+  },
+  greetingText: {
+    fontSize: 13,
+    color: "rgba(255, 255, 255, 0.8)",
+  },
+  userNameText: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: "#FFFFFF",
+    marginTop: 2,
+  },
+  metaBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    marginTop: 12,
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+  },
+  metaColumn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  metaColumnDivider: {
+    width: 1,
+    height: 14,
+    backgroundColor: "rgba(255, 255, 255, 0.3)",
+    marginHorizontal: 8,
+  },
+  metaText: {
+    fontSize: 12,
+    color: "#FFFFFF",
+    fontWeight: "600",
+    flexShrink: 1,
+  },
+  profileButtonGradient: {
+    padding: 2,
+    borderRadius: 25,
+    borderWidth: 2,
+    borderColor: "rgba(255, 255, 255, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarImageGradient: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+  },
+  avatarPlaceholderGradient: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarTextGradient: {
+    color: "#FFF",
+    fontSize: 18,
+    fontWeight: "bold",
   },
 });

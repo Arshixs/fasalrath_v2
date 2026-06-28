@@ -747,35 +747,49 @@ export default function RegistrationScreen() {
 
   // ── Fetch all states on mount (falls back to static data if API missing) ──
   useEffect(() => {
+    // Set static data immediately so states are always available
+    const staticStateNames = STATIC_STATES.map((s) => s.state);
+    const staticCodeMap = Object.fromEntries(
+      STATIC_STATES.map((s) => [s.state, s.stateCode]),
+    );
+    setStates(staticStateNames);
+    stateCodeMap.current = staticCodeMap;
+    setLoadingStates(false);
+
+    // Try to fetch from API with a timeout (override static data if API works)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+
     (async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/location/states`);
+        const res = await fetch(`${API_BASE_URL}/api/location/states`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
         const contentType = res.headers.get("content-type") || "";
         if (!contentType.includes("application/json")) {
           throw new Error(`Server returned non-JSON (${res.status})`);
         }
         const data = await res.json();
-        if (data.success) {
+        if (data.success && Array.isArray(data.states) && data.states.length > 0) {
           setStates(data.states.map((s) => s.state));
           stateCodeMap.current = Object.fromEntries(
             data.states.map((s) => [s.state, s.stateCode]),
           );
-          setLoadingStates(false);
-          return;
         }
       } catch (err) {
+        clearTimeout(timeoutId);
         console.warn(
           "States API unavailable, using built-in data:",
           err.message,
         );
       }
-      // ── Fallback: use hardcoded static data ──
-      setStates(STATIC_STATES.map((s) => s.state));
-      stateCodeMap.current = Object.fromEntries(
-        STATIC_STATES.map((s) => [s.state, s.stateCode]),
-      );
-      setLoadingStates(false);
     })();
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, []);
 
   const stateCodeMap = useRef({});
@@ -787,33 +801,47 @@ export default function RegistrationScreen() {
       setSelectedDistrict(null);
       return;
     }
+
+    // Set static data immediately so districts are always available
+    const staticDistrictList = STATIC_DISTRICTS[selectedStateCode] || [];
+    setDistricts(staticDistrictList);
+    setSelectedDistrict(null);
+    setLoadingDistricts(false);
+
+    // Try to fetch from API with a timeout (override static data if API works)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+
     (async () => {
-      setLoadingDistricts(true);
-      setSelectedDistrict(null);
       try {
+        setLoadingDistricts(true);
         const res = await fetch(
           `${API_BASE_URL}/api/location/districts/${selectedStateCode}`,
+          { signal: controller.signal },
         );
+        clearTimeout(timeoutId);
         const contentType = res.headers.get("content-type") || "";
         if (!contentType.includes("application/json")) {
           throw new Error(`Server returned non-JSON (${res.status})`);
         }
         const data = await res.json();
-        if (data.success) {
+        if (data.success && Array.isArray(data.districts) && data.districts.length > 0) {
           setDistricts(data.districts);
-          setLoadingDistricts(false);
-          return;
         }
       } catch (err) {
+        clearTimeout(timeoutId);
         console.warn(
           "Districts API unavailable, using built-in data:",
           err.message,
         );
       }
-      // ── Fallback: use hardcoded static data ──
-      setDistricts(STATIC_DISTRICTS[selectedStateCode] || []);
       setLoadingDistricts(false);
     })();
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [selectedStateCode]);
 
   const handleStateSelect = (state) => {
@@ -918,7 +946,7 @@ export default function RegistrationScreen() {
       if (!res.ok) throw new Error(data.message || t("Update failed"));
 
       await signInFarmer({ ...data.farmer, token: authToken });
-      router.replace("/(tabs)");
+      router.replace("/(drawer)/(tabs)");
     } catch (err) {
       console.error("Registration Error:", err.message);
       alert(err.message || t("Registration failed"));
@@ -930,10 +958,10 @@ export default function RegistrationScreen() {
   // ─── Render ──────────────────────────────────────────────────────────────
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper keyboardAvoiding={false}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
           contentContainerStyle={styles.scroll}

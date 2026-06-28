@@ -153,9 +153,9 @@ export default function CompleteProfileScreen() {
       console.error("Complete Profile Error:", error);
       Alert.alert(
         t("Error"),
-        error.response?.data?.message ||
+        t(error.response?.data?.message ||
           error.message ||
-          t("Failed to complete profile"),
+          "Failed to complete profile"),
       );
     } finally {
       setLoading(false);

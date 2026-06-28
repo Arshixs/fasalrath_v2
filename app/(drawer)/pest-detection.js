@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
+import { useRouter, useNavigation } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -12,9 +12,9 @@ import {
   Text,
   TouchableOpacity,
   View,
+  ScrollView,
 } from "react-native";
 
-// IMPORTANT: Ensure these paths point to your actual file locations
 import ScreenWrapper from "../../src/components/common/ScreenWrapper";
 import { useAuth } from "../../src/context/AuthContext";
 import {
@@ -24,52 +24,97 @@ import {
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
+const CROPS = [
+  {
+    id: "maize",
+    nameKey: "Maize",
+    icon: "corn",
+    color: "#E76F51",
+    descriptionKey: "Scan and identify maize diseases"
+  },
+  {
+    id: "chilly",
+    nameKey: "Chilly",
+    icon: "chili-hot",
+    color: "#D90429",
+    descriptionKey: "Scan and identify chilly diseases"
+  },
+  {
+    id: "paddy",
+    nameKey: "Paddy",
+    icon: "sprout",
+    color: "#2A9D8F",
+    descriptionKey: "Scan and identify paddy diseases"
+  },
+  {
+    id: "rice",
+    nameKey: "Rice",
+    icon: "barley",
+    color: "#4EA8DE",
+    descriptionKey: "Scan and identify rice diseases"
+  },
+  {
+    id: "tomato",
+    nameKey: "Tomato",
+    icon: "food-apple",
+    color: "#EF233C",
+    descriptionKey: "Scan and identify tomato diseases"
+  }
+];
+
 export default function PestDetectionScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const navigation = useNavigation();
   const { user } = useAuth();
 
+  const [selectedCrop, setSelectedCrop] = useState(null);
   const [image, setImage] = useState(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
-
   const [downloadingModel, setDownloadingModel] = useState(false);
 
-  // Remove downloadingModel state entirely
-// Remove loadPestModel(user.token) call — no token needed
+  useEffect(() => {
+    loadPestModel().catch(e => {
+      console.error('Model preload failed:', e);
+    });
+  }, []);
 
-useEffect(() => {
-  // Pre-load model in background, just like Flutter's initState
-  loadPestModel().catch(e => {
-    console.error('Model preload failed:', e);
-  });
-}, []);
+  useEffect(() => {
+    const unsubscribe = navigation.addListener("beforeRemove", (e) => {
+      if (selectedCrop) {
+        e.preventDefault();
+        setSelectedCrop(null);
+      }
+    });
 
-const processAndAnalyze = async (uri) => {
-  setImage(uri);
-  setLoading(true);
-  setResult(null);
-  try {
-    const resized = await ImageManipulator.manipulateAsync(
-      uri,
-      [{ resize: { width: 384, height: 384 } }],
-      { format: ImageManipulator.SaveFormat.JPEG }
-    );
+    return unsubscribe;
+  }, [navigation, selectedCrop]);
 
-    // No token needed for inference
-    const inferenceResult = await runPestInference(resized.uri);
-    setResult(inferenceResult);
+  const processAndAnalyze = async (uri, cropId) => {
+    setImage(uri);
+    setLoading(true);
+    setResult(null);
+    try {
+      const resized = await ImageManipulator.manipulateAsync(
+        uri,
+        [{ resize: { width: 384, height: 384 } }],
+        { format: ImageManipulator.SaveFormat.JPEG }
+      );
 
-    if (user?.token) saveScanToDatabase(inferenceResult);
-  } catch (error) {
-    console.error(error);
-    Alert.alert(t('Error'), t('Failed to analyze image.'));
-  } finally {
-    setLoading(false);
-  }
-};
+      const inferenceResult = await runPestInference(resized.uri, cropId);
+      setResult(inferenceResult);
 
-  const pickImage = async (useCamera = false) => {
+      if (user?.token) saveScanToDatabase(inferenceResult, cropId);
+    } catch (error) {
+      console.error(error);
+      Alert.alert(t('Error'), t('Failed to analyze image.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const pickImage = async (useCamera = false, cropId) => {
     let result;
     const options = {
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -86,12 +131,11 @@ const processAndAnalyze = async (uri) => {
     }
 
     if (!result.canceled) {
-      processAndAnalyze(result.assets[0].uri);
+      processAndAnalyze(result.assets[0].uri, cropId);
     }
   };
 
-  
-  const saveScanToDatabase = async (scanData) => {
+  const saveScanToDatabase = async (scanData, cropId) => {
     try {
       await fetch(`${API_BASE_URL}/api/ml/save`, {
         method: "POST",
@@ -103,6 +147,7 @@ const processAndAnalyze = async (uri) => {
           diseaseLabel: scanData.labelKey,
           confidenceScore: scanData.confidence,
           isHealthy: scanData.isHealthy,
+          crop: cropId,
         }),
       });
     } catch (e) {
@@ -110,13 +155,54 @@ const processAndAnalyze = async (uri) => {
     }
   };
 
+  // 1. Render Crop Selection Grid
+  if (!selectedCrop) {
+    return (
+      <ScreenWrapper>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <MaterialCommunityIcons name="arrow-left" size={28} color="#264653" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>{t("Disease Detection")}</Text>
+          <View style={{ width: 28 }} />
+        </View>
+
+        <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+          <Text style={styles.selectionTitle}>{t("Select a Crop to Scan")}</Text>
+          <View style={styles.gridContainer}>
+            {CROPS.map((crop) => (
+              <TouchableOpacity
+                key={crop.id}
+                style={styles.cropCard}
+                onPress={() => {
+                  setSelectedCrop(crop);
+                  setImage(null);
+                  setResult(null);
+                }}
+              >
+                <View style={[styles.iconCircle, { backgroundColor: `${crop.color}15` }]}>
+                  <MaterialCommunityIcons name={crop.icon} size={36} color={crop.color} />
+                </View>
+                <Text style={styles.cropName}>{t(crop.nameKey)}</Text>
+                <Text style={styles.cropDesc}>{t(crop.descriptionKey)}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
+      </ScreenWrapper>
+    );
+  }
+
+  // 2. Render Scanner customized for selectedCrop
+  const scannerTitleKey = `${selectedCrop.nameKey} Scanner`;
+
   return (
     <ScreenWrapper>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={() => setSelectedCrop(null)}>
           <MaterialCommunityIcons name="arrow-left" size={28} color="#264653" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t("Maize Scanner")}</Text>
+        <Text style={styles.headerTitle}>{t(scannerTitleKey)}</Text>
         <View style={{ width: 28 }} />
       </View>
 
@@ -127,9 +213,9 @@ const processAndAnalyze = async (uri) => {
           ) : (
             <View style={styles.placeholder}>
               <MaterialCommunityIcons
-                name="corn"
+                name={selectedCrop.icon}
                 size={80}
-                color="#2A9D8F"
+                color={selectedCrop.color}
                 style={{ opacity: 0.5 }}
               />
               <Text style={styles.placeholderText}>
@@ -139,13 +225,13 @@ const processAndAnalyze = async (uri) => {
           )}
 
           {(loading || downloadingModel) && (
-            <View style={styles.loadingOverlay}>
-                <ActivityIndicator size="large" color="#FFF" />
-                <Text style={styles.loadingText}>
+            <View style={[styles.loadingOverlay, { backgroundColor: `${selectedCrop.color}CC` }]}>
+              <ActivityIndicator size="large" color="#FFF" />
+              <Text style={styles.loadingText}>
                 {downloadingModel ? t("Downloading AI Model (One time only)...") : t("Analyzing Leaf...")}
-                </Text>
+              </Text>
             </View>
-            )}
+          )}
         </View>
 
         {result && !loading && (
@@ -187,19 +273,19 @@ const processAndAnalyze = async (uri) => {
 
         <View style={styles.actionContainer}>
           <TouchableOpacity
-            style={[styles.button, styles.cameraButton]}
-            onPress={() => pickImage(true)}
+            style={[styles.button, { backgroundColor: selectedCrop.color }]}
+            onPress={() => pickImage(true, selectedCrop.id)}
           >
             <MaterialCommunityIcons name="camera" size={24} color="#FFF" />
             <Text style={styles.buttonText}>{t("Take Photo")}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.button, styles.galleryButton]}
-            onPress={() => pickImage(false)}
+            style={[styles.button, styles.galleryButton, { borderColor: selectedCrop.color }]}
+            onPress={() => pickImage(false, selectedCrop.id)}
           >
-            <MaterialCommunityIcons name="image" size={24} color="#2A9D8F" />
-            <Text style={[styles.buttonText, { color: "#2A9D8F" }]}>
+            <MaterialCommunityIcons name="image" size={24} color={selectedCrop.color} />
+            <Text style={[styles.buttonText, { color: selectedCrop.color }]}>
               {t("Gallery")}
             </Text>
           </TouchableOpacity>
@@ -221,6 +307,54 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 20, fontWeight: "bold", color: "#264653" },
   container: { flex: 1, padding: 20, backgroundColor: "#F8F9FA" },
+  scrollContent: { paddingBottom: 30 },
+  selectionTitle: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#264653",
+    marginBottom: 20,
+    textAlign: "center"
+  },
+  gridContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    gap: 16
+  },
+  cropCard: {
+    width: "47%",
+    backgroundColor: "#FFF",
+    borderRadius: 16,
+    padding: 16,
+    alignItems: "center",
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    marginBottom: 8
+  },
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 12
+  },
+  cropName: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#264653",
+    marginBottom: 4,
+    textAlign: "center"
+  },
+  cropDesc: {
+    fontSize: 11,
+    color: "#666",
+    textAlign: "center",
+    lineHeight: 15
+  },
   imageContainer: {
     width: "100%",
     aspectRatio: 1,
@@ -246,7 +380,6 @@ const styles = StyleSheet.create({
   },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(42, 157, 143, 0.8)",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -290,11 +423,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     gap: 8,
   },
-  cameraButton: { backgroundColor: "#2A9D8F" },
   galleryButton: {
     backgroundColor: "#FFF",
     borderWidth: 1,
-    borderColor: "#2A9D8F",
   },
   buttonText: { fontSize: 16, fontWeight: "600", color: "#FFF" },
 });

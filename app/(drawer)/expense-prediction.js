@@ -1,6 +1,7 @@
 import { FontAwesome, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
 import {
   ScrollView,
@@ -34,6 +35,19 @@ export default function ExpensePredictionScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [hasSoilData, setHasSoilData] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setSelectedCrop(null);
+      setSelectedField(null);
+      setLandArea("");
+      setSearchQuery("");
+      setUseSoilData(false);
+      setPrediction(null);
+      setError(null);
+      setHasSoilData(false);
+    }, [])
+  );
 
   useEffect(() => {
     fetchInitialData();
@@ -88,11 +102,9 @@ export default function ExpensePredictionScreen() {
 
     setLoading(true);
     try {
-      const url = `${API_BASE_URL}/api/data/expenses/predict?crop=${
-        selectedCrop.cropName
-      }&area=${landArea}&fieldId=${
-        selectedField?._id || ""
-      }&useSoilData=${useSoilData}`;
+      const url = `${API_BASE_URL}/api/data/expenses/predict?crop=${selectedCrop.cropName
+        }&area=${landArea}&fieldId=${selectedField?._id || ""
+        }&useSoilData=${useSoilData}`;
 
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${authToken}` },
@@ -109,7 +121,8 @@ export default function ExpensePredictionScreen() {
   };
 
   const filteredCrops = crops.filter((c) =>
-    c.cropName.toLowerCase().includes(searchQuery.toLowerCase()),
+    c.cropName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    t(c.cropName).toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const formatCurrency = (val) =>
@@ -118,6 +131,22 @@ export default function ExpensePredictionScreen() {
       currency: "INR",
       maximumFractionDigits: 0,
     }).format(val || 0);
+
+  const getTranslatedLocation = (loc) => {
+    if (!loc) return "";
+    if (loc === "National Average") return t("National Average");
+    if (loc === "Market Estimate") return t("Market Estimate");
+    if (loc.startsWith("Avg of") && loc.endsWith("nearby markets")) {
+      const match = loc.match(/\d+/);
+      const count = match ? match[0] : "";
+      return t("Avg of {{count}} nearby markets", { count });
+    }
+    if (loc.endsWith(" (Latest)")) {
+      const baseLoc = loc.replace(" (Latest)", "");
+      return `${t(baseLoc)} (${t("Latest")})`;
+    }
+    return t(loc);
+  };
 
   const renderBreakdownItem = (label, amount, icon) => (
     <View style={styles.breakdownRow} key={label}>
@@ -182,30 +211,29 @@ export default function ExpensePredictionScreen() {
                 placeholder="0.0"
               />
             </View>
-            <TouchableOpacity
-              disabled={!hasSoilData}
-              onPress={() => setUseSoilData(!useSoilData)}
-              style={[
-                styles.soilToggle,
-                useSoilData && styles.soilToggleActive,
-                !hasSoilData && { borderColor: "#CCC", opacity: 0.5 },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name={hasSoilData ? "test-tube" : "test-tube-off"}
-                size={20}
-                color={!hasSoilData ? "#888" : useSoilData ? "#FFF" : "#2A9D8F"}
-              />
-              <Text
+            {hasSoilData && (
+              <TouchableOpacity
+                onPress={() => setUseSoilData(!useSoilData)}
                 style={[
-                  styles.soilText,
-                  useSoilData && { color: "#FFF" },
-                  !hasSoilData && { color: "#888" },
+                  styles.soilToggle,
+                  useSoilData && styles.soilToggleActive,
                 ]}
               >
-                {hasSoilData ? t("Soil-Sync") : t("No Soil Data")}
-              </Text>
-            </TouchableOpacity>
+                <MaterialCommunityIcons
+                  name="test-tube"
+                  size={20}
+                  color={useSoilData ? "#FFF" : "#2A9D8F"}
+                />
+                <Text
+                  style={[
+                    styles.soilText,
+                    useSoilData && { color: "#FFF" },
+                  ]}
+                >
+                  {t("Soil-Sync")}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           <Text style={styles.sectionTitle}>{t("Select Crop")}</Text>
@@ -237,7 +265,7 @@ export default function ExpensePredictionScreen() {
                     selectedCrop?._id === crop._id && { color: "#FFF" },
                   ]}
                 >
-                  {crop.cropName}
+                  {t(crop.cropName)}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -276,83 +304,83 @@ export default function ExpensePredictionScreen() {
               {/* Revenue Comparison */}
               {(prediction.expectedRevenueMSP ||
                 prediction.expectedRevenueMarket) && (
-                <>
-                  <Text style={styles.sectionTitle}>
-                    {t("Expected Revenue Scenarios")}
-                  </Text>
-                  <View style={styles.comparisonRow}>
-                    {/* MSP Card */}
-                    {prediction.expectedRevenueMSP !== null && (
-                      <View
-                        style={[
-                          styles.revCard,
-                          prediction.metadata?.recommendedChannel ===
+                  <>
+                    <Text style={styles.sectionTitle}>
+                      {t("Expected Revenue Scenarios")}
+                    </Text>
+                    <View style={styles.comparisonRow}>
+                      {/* MSP Card */}
+                      {prediction.expectedRevenueMSP !== null && (
+                        <View
+                          style={[
+                            styles.revCard,
+                            prediction.metadata?.recommendedChannel ===
                             "Government (MSP)" && styles.bestValueCard,
-                        ]}
-                      >
-                        {prediction.metadata?.recommendedChannel ===
-                          "Government (MSP)" && (
-                          <View style={styles.bestBadge}>
-                            <Text style={styles.bestText}>{t("BEST")}</Text>
-                          </View>
-                        )}
-                        <Text style={styles.revLabel}>{t("Govt MSP")}</Text>
-                        <Text style={styles.revVal}>
-                          {formatCurrency(prediction.expectedRevenueMSP)}
-                        </Text>
-                        <Text style={styles.profitLabel}>
-                          {t("Net Profit")}:{" "}
-                          {formatCurrency(
-                            prediction.expectedRevenueMSP -
-                              prediction.totalExpense,
-                          )}
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* Market Card */}
-                    {prediction.expectedRevenueMarket !== null && (
-                      <View
-                        style={[
-                          styles.revCard,
-                          { borderColor: "#E9C46A" },
-                          prediction.metadata?.recommendedChannel ===
-                            "Marketplace" && styles.bestValueCardMarket,
-                        ]}
-                      >
-                        {prediction.metadata?.recommendedChannel ===
-                          "Marketplace" && (
-                          <View
-                            style={[
-                              styles.bestBadge,
-                              { backgroundColor: "#E9C46A" },
-                            ]}
-                          >
-                            <Text style={styles.bestText}>{t("BEST")}</Text>
-                          </View>
-                        )}
-                        <Text style={styles.revLabel}>{t("Market Price")}</Text>
-                        <Text style={styles.revVal}>
-                          {formatCurrency(prediction.expectedRevenueMarket)}
-                        </Text>
-                        <Text style={styles.locationTag}>
-                          <FontAwesome name="map-marker" size={10} />{" "}
-                          {prediction.metadata?.locationUsed}
-                        </Text>
-                        <Text
-                          style={[styles.profitLabel, { color: "#E9C46A" }]}
+                          ]}
                         >
-                          {t("Net Profit")}:{" "}
-                          {formatCurrency(
-                            prediction.expectedRevenueMarket -
+                          {prediction.metadata?.recommendedChannel ===
+                            "Government (MSP)" && (
+                              <View style={styles.bestBadge}>
+                                <Text style={styles.bestText}>{t("BEST")}</Text>
+                              </View>
+                            )}
+                          <Text style={styles.revLabel}>{t("Govt MSP")}</Text>
+                          <Text style={styles.revVal}>
+                            {formatCurrency(prediction.expectedRevenueMSP)}
+                          </Text>
+                          <Text style={styles.profitLabel}>
+                            {t("Net Profit")}:{" "}
+                            {formatCurrency(
+                              prediction.expectedRevenueMSP -
                               prediction.totalExpense,
-                          )}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                </>
-              )}
+                            )}
+                          </Text>
+                        </View>
+                      )}
+
+                      {/* Market Card */}
+                      {prediction.expectedRevenueMarket !== null && (
+                        <View
+                          style={[
+                            styles.revCard,
+                            { borderColor: "#E9C46A" },
+                            prediction.metadata?.recommendedChannel ===
+                            "Marketplace" && styles.bestValueCardMarket,
+                          ]}
+                        >
+                          {prediction.metadata?.recommendedChannel ===
+                            "Marketplace" && (
+                              <View
+                                style={[
+                                  styles.bestBadge,
+                                  { backgroundColor: "#E9C46A" },
+                                ]}
+                              >
+                                <Text style={styles.bestText}>{t("BEST")}</Text>
+                              </View>
+                            )}
+                          <Text style={styles.revLabel}>{t("Market Price")}</Text>
+                          <Text style={styles.revVal}>
+                            {formatCurrency(prediction.expectedRevenueMarket)}
+                          </Text>
+                          <Text style={styles.locationTag}>
+                            <FontAwesome name="map-marker" size={10} />{" "}
+                            {getTranslatedLocation(prediction.metadata?.locationUsed)}
+                          </Text>
+                          <Text
+                            style={[styles.profitLabel, { color: "#E9C46A" }]}
+                          >
+                            {t("Net Profit")}:{" "}
+                            {formatCurrency(
+                              prediction.expectedRevenueMarket -
+                              prediction.totalExpense,
+                            )}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  </>
+                )}
             </View>
           )}
         </View>

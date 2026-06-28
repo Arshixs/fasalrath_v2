@@ -47,12 +47,14 @@ export default function BuyerLoginScreen() {
           params: { phone: fullPhoneNumber },
         });
       } else if (checkRes.ok && checkData.exists === true) {
-        // Returning buyer → send OTP and navigate
-        await sendOtpAndNavigate(fullPhoneNumber);
+        router.push({
+          pathname: "/(buyer-auth)/otp",
+          params: { mobileNumber: fullPhoneNumber, role: "buyer", triggerSend: "true" },
+        });
       } else {
         Alert.alert(
           t("Error"),
-          checkData.message || t("Something went wrong."),
+          t(checkData.message || "Something went wrong."),
         );
       }
     } catch (err) {
@@ -63,33 +65,6 @@ export default function BuyerLoginScreen() {
       );
     } finally {
       setLoading(false);
-    }
-  };
-
-  const sendOtpAndNavigate = async (phone) => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/buyer/auth/send-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        Alert.alert(
-          t("Welcome Back"),
-          t("OTP sent to your registered number."),
-        );
-        router.push({
-          pathname: "/(buyer-auth)/otp",
-          params: { mobileNumber: phone, role: "buyer" },
-        });
-      } else {
-        Alert.alert(t("Error"), data.message || t("Failed to send OTP"));
-      }
-    } catch (err) {
-      Alert.alert(t("Error"), t("Failed to send OTP request."));
     }
   };
 

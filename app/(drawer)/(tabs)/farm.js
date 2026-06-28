@@ -1,12 +1,14 @@
 import { FontAwesome, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
-import { useRouter } from "expo-router";
+import { useRouter, useNavigation } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next"; // Added for i18n
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,11 +24,23 @@ import Button from "../../../src/components/common/Button";
 import ScreenWrapper from "../../../src/components/common/ScreenWrapper";
 import { useAuth } from "../../../src/context/AuthContext";
 
+const SOIL_TYPES = [
+  "Alluvial Soil",
+  "Black Soil",
+  "Red Soil",
+  "Laterite Soil",
+  "Arid / Sandy Soil",
+  "Clayey Soil",
+  "Loamy Soil",
+  "Peaty / Marshy Soil",
+];
+
 export default function MyFarmScreen() {
   const { user } = useAuth();
   const { t } = useTranslation(); // Initialize translation hook
   const authToken = user?.token;
   const router = useRouter();
+  const navigation = useNavigation();
 
   const [loading, setLoading] = useState(true);
   const [fields, setFields] = useState([]);
@@ -38,6 +52,7 @@ export default function MyFarmScreen() {
   const [showUpdateCropModal, setShowUpdateCropModal] = useState(false);
   const [showHarvestModal, setShowHarvestModal] = useState(false);
   const [isMapModalVisible, setMapModalVisible] = useState(false);
+  const [showSoilTypeModal, setShowSoilTypeModal] = useState(false);
 
   // Map & Location State
   const [tempCoords, setTempCoords] = useState(null);
@@ -67,6 +82,19 @@ export default function MyFarmScreen() {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const isAnyModalVisible = showAddFieldModal || showUpdateCropModal || showHarvestModal || isMapModalVisible;
+
+  useEffect(() => {
+    navigation.setOptions({
+      tabBarStyle: {
+        display: isAnyModalVisible ? "none" : "flex",
+        paddingTop: 4,
+        paddingBottom: 4,
+        height: 58,
+      },
+    });
+  }, [isAnyModalVisible, navigation]);
 
   useEffect(() => {
     if (authToken) {
@@ -454,333 +482,410 @@ export default function MyFarmScreen() {
       </ScrollView>
 
       {/* Add Field Modal */}
-      <Modal visible={showAddFieldModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{t("Add New Field")}</Text>
-              <TouchableOpacity onPress={() => setShowAddFieldModal(false)}>
-                <FontAwesome name="times" size={24} color="#666" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.modalBody}>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{t("Field Name *")}</Text>
-                <TextInput
-                  style={styles.input}
-                  value={newField.name}
-                  onChangeText={(text) =>
-                    setNewField({ ...newField, name: text })
-                  }
-                  placeholder={t("e.g., North Field")}
-                />
-              </View>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{t("Area (acres) *")}</Text>
-                <TextInput
-                  style={styles.input}
-                  value={newField.area}
-                  onChangeText={(text) =>
-                    setNewField({ ...newField, area: text })
-                  }
-                  keyboardType="decimal-pad"
-                  placeholder={t("e.g., 5.5")}
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{t("Field Location *")}</Text>
-                <TouchableOpacity
-                  style={styles.mapPreview}
-                  onPress={() => {
-                    setTempCoords(newField.coordinates);
-                    setMapModalVisible(true);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <MapView
-                    style={StyleSheet.absoluteFillObject}
-                    region={previewRegion}
-                    scrollEnabled={false}
-                    zoomEnabled={false}
-                    provider={PROVIDER_GOOGLE}
-                  >
-                    {newField.coordinates && (
-                      <Marker
-                        coordinate={{
-                          latitude: newField.coordinates.lat,
-                          longitude: newField.coordinates.lng,
-                        }}
-                        pinColor="#2A9D8F"
-                      />
-                    )}
-                  </MapView>
-                  {!newField.coordinates && (
-                    <View style={styles.placeholderOverlay}>
-                      <MaterialCommunityIcons
-                        name="map-marker-plus"
-                        size={30}
-                        color="#2A9D8F"
-                      />
-                      <Text style={styles.placeholderText}>
-                        {t("Tap to set field location")}
-                      </Text>
-                    </View>
-                  )}
+      {showAddFieldModal && (
+        <Modal visible={showAddFieldModal} animationType="slide" transparent>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            style={{ flex: 1 }}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContent}>
+                <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>{t("Add New Field")}</Text>
+                <TouchableOpacity onPress={() => setShowAddFieldModal(false)}>
+                  <FontAwesome name="times" size={24} color="#666" />
                 </TouchableOpacity>
               </View>
+              <ScrollView style={styles.modalBody} contentContainerStyle={{ paddingBottom: 60 }}>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{t("Field Name *")}</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={newField.name}
+                    onChangeText={(text) =>
+                      setNewField({ ...newField, name: text })
+                    }
+                    placeholder={t("e.g., North Field")}
+                  />
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{t("Area (acres) *")}</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={newField.area}
+                    onChangeText={(text) =>
+                      setNewField({ ...newField, area: text })
+                    }
+                    keyboardType="decimal-pad"
+                    placeholder={t("e.g., 5.5")}
+                  />
+                </View>
 
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{t("Soil Type")}</Text>
-                <TextInput
-                  style={styles.input}
-                  value={newField.soilType}
-                  onChangeText={(text) =>
-                    setNewField({ ...newField, soilType: text })
-                  }
-                  placeholder={t("e.g., Loamy")}
-                />
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{t("Field Location *")}</Text>
+                  <TouchableOpacity
+                    style={styles.mapPreview}
+                    onPress={() => {
+                      setTempCoords(newField.coordinates);
+                      setMapModalVisible(true);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <MapView
+                      style={StyleSheet.absoluteFillObject}
+                      region={previewRegion}
+                      scrollEnabled={false}
+                      zoomEnabled={false}
+                      provider={PROVIDER_GOOGLE}
+                    >
+                      {newField.coordinates && (
+                        <Marker
+                          coordinate={{
+                            latitude: newField.coordinates.lat,
+                            longitude: newField.coordinates.lng,
+                          }}
+                          pinColor="#2A9D8F"
+                        />
+                      )}
+                    </MapView>
+                    {!newField.coordinates && (
+                      <View style={styles.placeholderOverlay}>
+                        <MaterialCommunityIcons
+                          name="map-marker-plus"
+                          size={30}
+                          color="#2A9D8F"
+                        />
+                        <Text style={styles.placeholderText}>
+                          {t("Tap to set field location")}
+                        </Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{t("Soil Type")}</Text>
+                  <TouchableOpacity
+                    style={[styles.input, styles.dropdownSelect]}
+                    onPress={() => setShowSoilTypeModal(true)}
+                  >
+                    <Text style={styles.dropdownSelectText}>
+                      {newField.soilType ? t(newField.soilType) : t("Select Soil Type")}
+                    </Text>
+                    <MaterialCommunityIcons name="chevron-down" size={20} color="#666" />
+                  </TouchableOpacity>
+                </View>
+                <TouchableOpacity
+                  style={styles.submitButton}
+                  onPress={handleAddField}
+                  disabled={isSubmitting}
+                >
+                  <Text style={styles.submitButtonText}>
+                    {isSubmitting ? t("Adding...") : t("Add Field")}
+                  </Text>
+                </TouchableOpacity>
+                <View style={{ height: 40 }} />
+              </ScrollView>
               </View>
-              <TouchableOpacity
-                style={styles.submitButton}
-                onPress={handleAddField}
-                disabled={isSubmitting}
-              >
-                <Text style={styles.submitButtonText}>
-                  {isSubmitting ? t("Adding...") : t("Add Field")}
-                </Text>
-              </TouchableOpacity>
-              <View style={{ height: 40 }} />
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+      )}
 
       {/* Full Map Modal */}
-      <Modal
-        visible={isMapModalVisible}
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => setMapModalVisible(false)}
-      >
-        <View style={styles.fullMapContainer}>
-          <MapView
-            ref={mapRef}
-            style={styles.fullMap}
-            initialRegion={previewRegion}
-            onPress={handleMapPress}
-            showsUserLocation
-            provider={PROVIDER_GOOGLE}
-          >
-            {tempCoords && (
-              <Marker
-                coordinate={{
-                  latitude: tempCoords.lat,
-                  longitude: tempCoords.lng,
-                }}
-                draggable
-                onDragEnd={handleMapPress}
-                pinColor="#2A9D8F"
-              />
-            )}
-          </MapView>
-
-          <View style={styles.fullMapHeader}>
-            <TouchableOpacity
-              onPress={() => setMapModalVisible(false)}
-              style={styles.iconBtn}
+      {isMapModalVisible && (
+        <Modal
+          visible={isMapModalVisible}
+          animationType="slide"
+          statusBarTranslucent
+          onRequestClose={() => setMapModalVisible(false)}
+        >
+          <View style={styles.fullMapContainer}>
+            <MapView
+              ref={mapRef}
+              style={styles.fullMap}
+              initialRegion={previewRegion}
+              onPress={handleMapPress}
+              showsUserLocation
+              provider={PROVIDER_GOOGLE}
             >
-              <MaterialCommunityIcons name="close" size={24} color="#333" />
-            </TouchableOpacity>
+              {tempCoords && (
+                <Marker
+                  coordinate={{
+                    latitude: tempCoords.lat,
+                    longitude: tempCoords.lng,
+                  }}
+                  draggable
+                  onDragEnd={handleMapPress}
+                  pinColor="#2A9D8F"
+                />
+              )}
+            </MapView>
 
-            <Text style={styles.fullMapTitle}>
-              {tempCoords ? t("Location Set") : t("Pin Field Location")}
-            </Text>
+            <View style={styles.fullMapHeader}>
+              <TouchableOpacity
+                onPress={() => setMapModalVisible(false)}
+                style={styles.iconBtn}
+              >
+                <MaterialCommunityIcons name="close" size={24} color="#333" />
+              </TouchableOpacity>
+
+              <Text style={styles.fullMapTitle}>
+                {tempCoords ? t("Location Set") : t("Pin Field Location")}
+              </Text>
+
+              <TouchableOpacity
+                onPress={confirmMapLocation}
+                style={styles.confirmBtnSmall}
+              >
+                <Text style={styles.confirmBtnText}>{t("Done")}</Text>
+              </TouchableOpacity>
+            </View>
 
             <TouchableOpacity
-              onPress={confirmMapLocation}
-              style={styles.confirmBtnSmall}
+              style={styles.gpsFab}
+              onPress={getCurrentLocation}
+              disabled={fetchingGps}
             >
-              <Text style={styles.confirmBtnText}>{t("Done")}</Text>
+              {fetchingGps ? (
+                <ActivityIndicator color="#2A9D8F" />
+              ) : (
+                <MaterialCommunityIcons
+                  name="crosshairs-gps"
+                  size={28}
+                  color="#2A9D8F"
+                />
+              )}
             </TouchableOpacity>
           </View>
-
-          <TouchableOpacity
-            style={styles.gpsFab}
-            onPress={getCurrentLocation}
-            disabled={fetchingGps}
-          >
-            {fetchingGps ? (
-              <ActivityIndicator color="#2A9D8F" />
-            ) : (
-              <MaterialCommunityIcons
-                name="crosshairs-gps"
-                size={28}
-                color="#2A9D8F"
-              />
-            )}
-          </TouchableOpacity>
-        </View>
-      </Modal>
+        </Modal>
+      )}
 
       {/* Update Crop Modal */}
-      <Modal visible={showUpdateCropModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {t("Select Crop for", { name: selectedField?.name })}
-              </Text>
-              <TouchableOpacity onPress={() => setShowUpdateCropModal(false)}>
-                <FontAwesome name="times" size={24} color="#666" />
-              </TouchableOpacity>
+      {showUpdateCropModal && (
+        <Modal visible={showUpdateCropModal} animationType="slide" transparent>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            style={{ flex: 1 }}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContent}>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>
+                    {t("Select Crop for", { name: selectedField?.name })}
+                  </Text>
+                  <TouchableOpacity onPress={() => setShowUpdateCropModal(false)}>
+                    <FontAwesome name="times" size={24} color="#666" />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView style={styles.modalBody} contentContainerStyle={{ paddingBottom: 60 }}>
+                  <Text style={styles.inputLabel}>{t("Choose a Crop *")}</Text>
+                  {crops.map((crop) => (
+                    <TouchableOpacity
+                      key={crop._id}
+                      style={[
+                        styles.cropOption,
+                        selectedCropId === crop._id && styles.cropOptionSelected,
+                      ]}
+                      onPress={() => setSelectedCropId(crop._id)}
+                    >
+                      <MaterialCommunityIcons
+                        name={crop.icon || "sprout"}
+                        size={24}
+                        color={selectedCropId === crop._id ? "#FFF" : "#2A9D8F"}
+                      />
+                      <View style={styles.cropOptionInfo}>
+                        <Text
+                          style={[
+                            styles.cropOptionName,
+                            selectedCropId === crop._id &&
+                              styles.cropOptionNameSelected,
+                          ]}
+                        >
+                          {crop.cropName}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.cropOptionDetails,
+                            selectedCropId === crop._id &&
+                              styles.cropOptionDetailsSelected,
+                          ]}
+                        >
+                          {crop.season} • {crop.duration} • {crop.waterRequirement}{" "}
+                          {t("Water")}
+                        </Text>
+                      </View>
+                      {selectedCropId === crop._id && (
+                        <FontAwesome name="check-circle" size={20} color="#FFF" />
+                      )}
+                    </TouchableOpacity>
+                  ))}
+                  <TouchableOpacity
+                    style={styles.submitButton}
+                    onPress={handleUpdateFieldCrop}
+                    disabled={isSubmitting}
+                  >
+                    <Text style={styles.submitButtonText}>
+                      {isSubmitting ? t("Planting...") : t("Plant Crop")}
+                    </Text>
+                  </TouchableOpacity>
+                  <View style={{ height: 40 }} />
+                </ScrollView>
+              </View>
             </View>
-            <ScrollView style={styles.modalBody}>
-              <Text style={styles.inputLabel}>{t("Choose a Crop *")}</Text>
-              {crops.map((crop) => (
-                <TouchableOpacity
-                  key={crop._id}
-                  style={[
-                    styles.cropOption,
-                    selectedCropId === crop._id && styles.cropOptionSelected,
-                  ]}
-                  onPress={() => setSelectedCropId(crop._id)}
-                >
-                  <MaterialCommunityIcons
-                    name={crop.icon || "sprout"}
-                    size={24}
-                    color={selectedCropId === crop._id ? "#FFF" : "#2A9D8F"}
-                  />
-                  <View style={styles.cropOptionInfo}>
-                    <Text
-                      style={[
-                        styles.cropOptionName,
-                        selectedCropId === crop._id &&
-                          styles.cropOptionNameSelected,
-                      ]}
-                    >
-                      {crop.cropName}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.cropOptionDetails,
-                        selectedCropId === crop._id &&
-                          styles.cropOptionDetailsSelected,
-                      ]}
-                    >
-                      {crop.season} • {crop.duration} • {crop.waterRequirement}{" "}
-                      {t("Water")}
-                    </Text>
-                  </View>
-                  {selectedCropId === crop._id && (
-                    <FontAwesome name="check-circle" size={20} color="#FFF" />
-                  )}
-                </TouchableOpacity>
-              ))}
-              <TouchableOpacity
-                style={styles.submitButton}
-                onPress={handleUpdateFieldCrop}
-                disabled={isSubmitting}
-              >
-                <Text style={styles.submitButtonText}>
-                  {isSubmitting ? t("Planting...") : t("Plant Crop")}
-                </Text>
-              </TouchableOpacity>
-              <View style={{ height: 40 }} />
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+          </KeyboardAvoidingView>
+        </Modal>
+      )}
+
 
       {/* Harvest Modal */}
-      <Modal visible={showHarvestModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {t("Harvest ", { name: selectedField?.cropId?.cropName })}
-              </Text>
-              <TouchableOpacity onPress={() => setShowHarvestModal(false)}>
-                <FontAwesome name="times" size={24} color="#666" />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.modalBody}>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>
-                  {t("Quantity Harvested *")}
+      {showHarvestModal && (
+        <Modal visible={showHarvestModal} animationType="slide" transparent>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            style={{ flex: 1 }}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContent}>
+                <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>
+                  {t("Harvest ", { name: selectedField?.cropId?.cropName })}
                 </Text>
-                <TextInput
-                  style={styles.input}
-                  value={harvestData.quantity}
-                  onChangeText={(text) =>
-                    setHarvestData({ ...harvestData, quantity: text })
-                  }
-                  keyboardType="decimal-pad"
-                  placeholder="e.g., 50"
-                />
+                <TouchableOpacity onPress={() => setShowHarvestModal(false)}>
+                  <FontAwesome name="times" size={24} color="#666" />
+                </TouchableOpacity>
               </View>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{t("Unit")}</Text>
-                <View style={styles.unitRow}>
-                  {["kg", "quintal", "ton"].map((unit) => (
+              <ScrollView style={styles.modalBody} contentContainerStyle={{ paddingBottom: 60 }}>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>
+                    {t("Quantity Harvested *")}
+                  </Text>
+                  <TextInput
+                    style={styles.input}
+                    value={harvestData.quantity}
+                    onChangeText={(text) =>
+                      setHarvestData({ ...harvestData, quantity: text })
+                    }
+                    keyboardType="decimal-pad"
+                    placeholder="e.g., 50"
+                  />
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{t("Unit")}</Text>
+                  <View style={styles.unitRow}>
+                    {["kg", "quintal", "ton"].map((unit) => (
+                      <TouchableOpacity
+                        key={unit}
+                        style={[
+                          styles.unitButton,
+                          harvestData.unit === unit && styles.unitButtonSelected,
+                        ]}
+                        onPress={() => setHarvestData({ ...harvestData, unit })}
+                      >
+                        <Text
+                          style={[
+                            styles.unitButtonText,
+                            harvestData.unit === unit &&
+                              styles.unitButtonTextSelected,
+                          ]}
+                        >
+                          {unit}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{t("Storage Location")}</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={harvestData.storageLocation}
+                    onChangeText={(text) =>
+                      setHarvestData({ ...harvestData, storageLocation: text })
+                    }
+                    placeholder="e.g., Warehouse A"
+                  />
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{t("Notes")}</Text>
+                  <TextInput
+                    style={[styles.input, styles.textArea]}
+                    value={harvestData.notes}
+                    onChangeText={(text) =>
+                      setHarvestData({ ...harvestData, notes: text })
+                    }
+                    placeholder="Any additional notes..."
+                    multiline
+                    numberOfLines={3}
+                  />
+                </View>
+                <TouchableOpacity
+                  style={styles.submitButton}
+                  onPress={handleHarvestCrop}
+                  disabled={isSubmitting}
+                >
+                  <Text style={styles.submitButtonText}>
+                    {isSubmitting ? t("Recording...") : t("Record Harvest")}
+                  </Text>
+                </TouchableOpacity>
+                <View style={{ height: 40 }} />
+              </ScrollView>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+      )}
+
+      {/* Soil Type Selector Modal */}
+      {showSoilTypeModal && (
+        <Modal
+          visible={showSoilTypeModal}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setShowSoilTypeModal(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.dropdownModalContent}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>{t("Select Soil Type")}</Text>
+                <TouchableOpacity onPress={() => setShowSoilTypeModal(false)}>
+                  <FontAwesome name="times" size={24} color="#666" />
+                </TouchableOpacity>
+              </View>
+              <ScrollView style={styles.modalListBody}>
+                {SOIL_TYPES.map((type) => {
+                  const isSelected = newField.soilType === type;
+                  return (
                     <TouchableOpacity
-                      key={unit}
+                      key={type}
                       style={[
-                        styles.unitButton,
-                        harvestData.unit === unit && styles.unitButtonSelected,
+                        styles.dropdownItem,
+                        isSelected && styles.dropdownItemActive,
                       ]}
-                      onPress={() => setHarvestData({ ...harvestData, unit })}
+                      onPress={() => {
+                        setNewField((prev) => ({ ...prev, soilType: type }));
+                        setShowSoilTypeModal(false);
+                      }}
                     >
                       <Text
                         style={[
-                          styles.unitButtonText,
-                          harvestData.unit === unit &&
-                            styles.unitButtonTextSelected,
+                          styles.dropdownItemText,
+                          isSelected && styles.dropdownItemTextActive,
                         ]}
                       >
-                        {unit}
+                        {t(type)}
                       </Text>
+                      {isSelected && (
+                        <FontAwesome name="check-circle" size={18} color="#2A9D8F" />
+                      )}
                     </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{t("Storage Location")}</Text>
-                <TextInput
-                  style={styles.input}
-                  value={harvestData.storageLocation}
-                  onChangeText={(text) =>
-                    setHarvestData({ ...harvestData, storageLocation: text })
-                  }
-                  placeholder="e.g., Warehouse A"
-                />
-              </View>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{t("Notes")}</Text>
-                <TextInput
-                  style={[styles.input, styles.textArea]}
-                  value={harvestData.notes}
-                  onChangeText={(text) =>
-                    setHarvestData({ ...harvestData, notes: text })
-                  }
-                  placeholder="Any additional notes..."
-                  multiline
-                  numberOfLines={3}
-                />
-              </View>
-              <TouchableOpacity
-                style={styles.submitButton}
-                onPress={handleHarvestCrop}
-                disabled={isSubmitting}
-              >
-                <Text style={styles.submitButtonText}>
-                  {isSubmitting ? t("Recording...") : t("Record Harvest")}
-                </Text>
-              </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
             </View>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+      )}
     </ScreenWrapper>
   );
 }
@@ -924,6 +1029,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "flex-end",
   },
+  keyboardView: {
+    width: "100%",
+  },
   modalContent: {
     backgroundColor: "#FFF",
     borderTopLeftRadius: 24,
@@ -1049,5 +1157,46 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     elevation: 5,
+  },
+  dropdownSelect: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  dropdownSelectText: {
+    fontSize: 16,
+    color: "#333",
+  },
+  dropdownModalContent: {
+    width: "85%",
+    maxHeight: "60%",
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 20,
+    elevation: 5,
+  },
+  modalListBody: {
+    marginTop: 10,
+  },
+  dropdownItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f5f5f5",
+  },
+  dropdownItemActive: {
+    backgroundColor: "#F0F8F7",
+    borderRadius: 8,
+  },
+  dropdownItemText: {
+    fontSize: 16,
+    color: "#333",
+  },
+  dropdownItemTextActive: {
+    fontWeight: "700",
+    color: "#2A9D8F",
   },
 });

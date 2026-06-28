@@ -3,8 +3,8 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  FlatList,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -205,28 +205,38 @@ export default function FarmerOrdersScreen() {
 
   return (
     <ScreenWrapper>
-      <ScrollView
+      <FlatList
         style={styles.scrollView}
+        contentContainerStyle={[styles.container, orders.length === 0 && { flexGrow: 1 }]}
+        data={error ? [] : orders}
+        keyExtractor={(item) => item._id}
+        renderItem={({ item }) => renderOrderCard(item)}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews={true}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-      >
-        <View style={styles.container}>
-          <Text style={styles.header}>{t("My Orders")}</Text>
-          <Text style={styles.subtitle}>
-            {t("Track the status of your purchases and rentals")} (
-            {orders.length} {t("total")})
-          </Text>
+        ListHeaderComponent={
+          <View>
+            <Text style={styles.header}>{t("My Orders")}</Text>
+            <Text style={styles.subtitle}>
+              {t("Track the status of your purchases and rentals")} (
+              {orders.length} {t("total")})
+            </Text>
 
-          {error && (
-            <View style={styles.errorContainer}>
-              <Text style={styles.errorText}>
-                {t("Error")}: {error}
-              </Text>
-            </View>
-          )}
-
-          {orders.length === 0 && !error ? (
+            {error && (
+              <View style={styles.errorContainer}>
+                <Text style={styles.errorText}>
+                  {t("Error")}: {error}
+                </Text>
+              </View>
+            )}
+          </View>
+        }
+        ListEmptyComponent={
+          !error ? (
             <View style={styles.noOrdersCard}>
               <MaterialCommunityIcons
                 name="clipboard-text-off"
@@ -237,11 +247,9 @@ export default function FarmerOrdersScreen() {
                 {t("No orders placed yet.")}
               </Text>
             </View>
-          ) : (
-            orders.map(renderOrderCard)
-          )}
-        </View>
-      </ScrollView>
+          ) : null
+        }
+      />
     </ScreenWrapper>
   );
 }

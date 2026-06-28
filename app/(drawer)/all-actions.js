@@ -113,7 +113,7 @@ export default function AllActionsScreen() {
     },
     {
       id: 13,
-      title: t("Pest Scanner"),
+      title: t("Disease Detection"),
       description: t("Identify maize diseases"),
       icon: "bug-check", // MaterialCommunityIcons
       color: "#2E7D32", 

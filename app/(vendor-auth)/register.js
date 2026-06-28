@@ -11,7 +11,6 @@ import {
   View,
 } from "react-native";
 // import { API_BASE_URL } from "../../secret";
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 import { VENDOR_COLOR } from "../../constants";
 import Button from "../../src/components/common/Button";
 import Input from "../../src/components/common/Input";
@@ -20,7 +19,6 @@ import ScreenWrapper from "../../src/components/common/ScreenWrapper";
 export default function VendorRegistrationScreen() {
   const router = useRouter();
   const { phone } = useLocalSearchParams(); // Get phone passed from Login Screen
-  const [loading, setLoading] = useState(false);
   const { t } = useTranslation();
 
   // Form state (Matched with your Mongoose Vendor Model)
@@ -35,46 +33,25 @@ export default function VendorRegistrationScreen() {
       return Alert.alert(t("Missing Fields"), t("Please fill in all details."));
     }
 
-    setLoading(true);
+    // Prepare Profile Data to be saved AFTER verification
+    // We stringify it to pass it securely via params
+    const pendingProfileData = JSON.stringify({
+      name,
+      organizationName: organizationName,
+      gstNumber,
+      address,
+    });
 
-    try {
-      // 1. Send OTP to create the initial account in DB
-      const res = await fetch(`${API_BASE_URL}/api/vendor/auth/send-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: phone }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        // 2. Prepare Profile Data to be saved AFTER verification
-        // We stringify it to pass it securely via params
-        const pendingProfileData = JSON.stringify({
-          name,
-          organizationName: organizationName,
-          gstNumber,
-          address,
-        });
-
-        // 3. Navigate to OTP Screen
-        router.push({
-          pathname: "/(vendor-auth)/otp",
-          params: {
-            mobileNumber: phone,
-            role: "vendor",
-            pendingProfile: pendingProfileData, // <--- Pass profile data here
-          },
-        });
-      } else {
-        Alert.alert(t("Error"), data.message || t("Registration failed."));
-      }
-    } catch (err) {
-      console.error(err);
-      Alert.alert(t("Network Error"), t("Could not connect to server."));
-    } finally {
-      setLoading(false);
-    }
+    // Navigate to OTP Screen
+    router.push({
+      pathname: "/(vendor-auth)/otp",
+      params: {
+        mobileNumber: phone,
+        role: "vendor",
+        pendingProfile: pendingProfileData,
+        triggerSend: "true",
+      },
+    });
   };
 
   return (
@@ -131,7 +108,7 @@ export default function VendorRegistrationScreen() {
           <Button
             title={t("Send OTP & Verify")}
             onPress={handleRegister}
-            loading={loading}
+            loading={false}
             style={{ marginTop: 24 }}
             color={VENDOR_COLOR}
           />

@@ -1,10 +1,13 @@
 // app/(drawer)/(tabs)/index.js
 import { FontAwesome, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation, useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
+  Alert,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,6 +20,7 @@ import { FARMER_COLOR } from "../../../constants";
 import Button from "../../../src/components/common/Button";
 import ScreenWrapper from "../../../src/components/common/ScreenWrapper";
 import QuizBannerCard from "../../../src/components/gamification/QuizBannerCard"; // ← NEW
+import MarketTicker from "../../../src/components/common/marketTicker";
 import { useAuth } from "../../../src/context/AuthContext";
 
 export default function HomeScreen() {
@@ -34,6 +38,7 @@ export default function HomeScreen() {
     avgHealth: 0,
   });
   const [todaysTasks, setTodaysTasks] = useState([]);
+  const [level, setLevel] = useState("Bronze");
 
   const fetchData = async () => {
     if (!authToken) return;
@@ -59,6 +64,19 @@ export default function HomeScreen() {
       if (!tasksRes.ok) throw new Error("Failed to fetch tasks");
       const tasksData = await tasksRes.json();
       setTodaysTasks(tasksData.tasks || []);
+
+      // 3. Fetch Gamification Level
+      try {
+        const gamificationRes = await fetch(`${API_BASE_URL}/api/gamification/profile`, {
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        if (gamificationRes.ok) {
+          const gamificationData = await gamificationRes.json();
+          setLevel(gamificationData.level || "Bronze");
+        }
+      } catch (e) {
+        console.error("Gamification Fetch Error:", e);
+      }
     } catch (error) {
       console.error("Home Screen Fetch Error:", error.message);
     } finally {
@@ -164,6 +182,18 @@ export default function HomeScreen() {
   ];
 
   const handleTaskCompletion = async (taskId) => {
+    const originalTasks = todaysTasks;
+    const originalStats = farmStats;
+
+    // Optimistically update the local state immediately
+    setTodaysTasks((prevTasks) =>
+      prevTasks.filter((task) => task._id !== taskId)
+    );
+    setFarmStats((prevStats) => ({
+      ...prevStats,
+      todaysTasks: Math.max(0, (prevStats.todaysTasks || 1) - 1),
+    }));
+
     try {
       const res = await fetch(
         `${API_BASE_URL}/api/farm/tasks/${taskId}/complete`,
@@ -175,19 +205,15 @@ export default function HomeScreen() {
           },
         },
       );
-      if (res.ok) {
-        setTodaysTasks((prevTasks) =>
-          prevTasks.filter((task) => task._id !== taskId),
-        );
-        setFarmStats((prevStats) => ({
-          ...prevStats,
-          todaysTasks: prevStats.todaysTasks - 1,
-        }));
-      } else {
-        console.error("Failed to complete task");
+      if (!res.ok) {
+        throw new Error("Failed to complete task");
       }
     } catch (error) {
       console.error("Task completion error:", error.message);
+      // Rollback to original state on failure
+      setTodaysTasks(originalTasks);
+      setFarmStats(originalStats);
+      Alert.alert(t("Error"), t("Failed to complete task. Please try again."));
     }
   };
 
@@ -205,27 +231,49 @@ export default function HomeScreen() {
     <ScreenWrapper>
       <ScrollView style={styles.scrollView}>
         <View style={styles.container}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.greeting}>{t("Welcome back,")}</Text>
-              <Text style={styles.userName}>
-                {user ? user.name : t("Farmer")}!
-              </Text>
+          {/* Header Gradient Box */}
+          <LinearGradient
+            colors={["#2A9D8F", "#1B4332"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.headerGradientBox}
+          >
+            <View style={styles.headerContentContainer}>
+              <View style={styles.headerLeft}>
+                <Text style={styles.greetingText}>{t("Welcome back,")}</Text>
+                <Text style={styles.userNameText}>{user ? user.name : t("Farmer")}!</Text>
+                
+                {/* Address and Level Info Box */}
+                <View style={styles.metaBox}>
+                  <View style={[styles.metaColumn, { flexShrink: 1 }]}>
+                    <MaterialCommunityIcons name="map-marker" size={14} color="#FFF" />
+                    <Text style={styles.metaText} numberOfLines={1}>
+                      {user?.district ? `${user.district}, ${user.state || ''}` : user?.address || t("Location N/A")}
+                    </Text>
+                  </View>
+                  <View style={styles.metaColumnDivider} />
+                  <View style={styles.metaColumn}>
+                    <MaterialCommunityIcons name="shield-star" size={14} color="#FFD700" />
+                    <Text style={styles.metaText}>{t(level)}</Text>
+                  </View>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={styles.profileButtonGradient}
+                onPress={() => router.push("/(tabs)/profile")}
+              >
+                {user?.profileImage ? (
+                  <Image source={{ uri: user.profileImage }} style={styles.avatarImageGradient} />
+                ) : (
+                  <FontAwesome name="user-circle" size={44} color="#FFFFFF" />
+                )}
+              </TouchableOpacity>
             </View>
-            {/* <TouchableOpacity
-              style={styles.profileButton}
-              onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
-            >
-              <FontAwesome name="navicon" size={28} color="#264653" />
-            </TouchableOpacity> */}
-            <TouchableOpacity
-              style={styles.profileButton}
-              onPress={() => router.push("/(tabs)/profile")}
-            >
-              <FontAwesome name="user-circle" size={40} color={FARMER_COLOR} />
-            </TouchableOpacity>
-          </View>
+          </LinearGradient>
+
+          {/* Market Ticker Strip */}
+          <MarketTicker />
 
           {/* Stats Cards */}
           <View style={styles.statsContainer}>
@@ -306,9 +354,9 @@ export default function HomeScreen() {
           </View>
 
           {/* Today's Tasks */}
-          {/* <View style={styles.tasksSection}>
+          <View style={styles.tasksSection}>
             <Text style={styles.sectionTitle}>
-              {t("Today's Tasks")} ({farmStats.todaysTasks})
+              {t("Today's Tasks")} ({farmStats.todaysTasks || 0})
             </Text>
             {todaysTasks.length === 0 ? (
               <Text style={styles.noTasksText}>
@@ -341,7 +389,7 @@ export default function HomeScreen() {
                 </View>
               ))
             )}
-          </View> */}
+          </View>
 
           {/* Sign Out Button */}
           <View style={styles.signOutContainer}>
@@ -368,6 +416,11 @@ const styles = StyleSheet.create({
   greeting: { fontSize: 16, color: "#666" },
   userName: { fontSize: 26, fontWeight: "800", color: "#264653", marginTop: 2 },
   profileButton: { padding: 8 },
+  avatarImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
 
   statsContainer: {
     flexDirection: "row",
@@ -498,6 +551,72 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  taskTime: { fontSize: 13, color: "#666" },
-  taskCheckbox: { padding: 5 },
+  headerGradientBox: {
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    marginBottom: 20,
+  },
+  headerContentContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  headerLeft: {
+    flex: 1,
+    marginRight: 10,
+  },
+  greetingText: {
+    fontSize: 13,
+    color: "rgba(255, 255, 255, 0.8)",
+  },
+  userNameText: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: "#FFFFFF",
+    marginTop: 2,
+  },
+  metaBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    marginTop: 12,
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+  },
+  metaColumn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  metaColumnDivider: {
+    width: 1,
+    height: 14,
+    backgroundColor: "rgba(255, 255, 255, 0.3)",
+    marginHorizontal: 8,
+  },
+  metaText: {
+    fontSize: 12,
+    color: "#FFFFFF",
+    fontWeight: "600",
+    flexShrink: 1,
+  },
+  profileButtonGradient: {
+    padding: 2,
+    borderRadius: 25,
+    borderWidth: 2,
+    borderColor: "rgba(255, 255, 255, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarImageGradient: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+  },
 });
